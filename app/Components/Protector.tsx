@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 type Props = {
@@ -7,18 +7,31 @@ type Props = {
   redirectTo?: string;
 };
 
+// Read the token without setting state inside an effect. `useSyncExternalStore`
+// gives us a stable server snapshot (null) and a live client snapshot, which
+// avoids both hydration mismatches and cascading renders.
+function subscribe(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
+
+function getSnapshot(): string | null {
+  return typeof window === "undefined" ? null : localStorage.getItem("accessToken");
+}
+
+function getServerSnapshot(): string | null {
+  return null;
+}
+
 export default function Protector({ children, redirectTo = "/login" }: Props) {
   const router = useRouter();
-  const [ready, setReady] = useState(false);
+  const token = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+
   useEffect(() => {
-    const token = localStorage.getItem("accessToken");
-    if (!token) {
-      router.push(redirectTo);
-    } else {
-      setReady(true);
-    }
-  }, [router, redirectTo]);
-  if (!ready) {
+    if (!token) router.replace(redirectTo);
+  }, [token, router, redirectTo]);
+
+  if (!token) {
     return (
       <div className="flex items-center justify-center h-screen">
         <p>Checking authentication...</p>
@@ -28,12 +41,17 @@ export default function Protector({ children, redirectTo = "/login" }: Props) {
   return <>{children}</>;
 }
 
-export const withProtector = (Component: React.ComponentType<any>, redirectTo = "/login") => {
-  return function Wrapped(props: any) {
+export function withProtector<P extends object>(
+  Component: React.ComponentType<P>,
+  redirectTo = "/login"
+) {
+  function Wrapped(props: P) {
     return (
       <Protector redirectTo={redirectTo}>
         <Component {...props} />
       </Protector>
     );
-  };
-};
+  }
+  Wrapped.displayName = `withProtector(${Component.displayName || Component.name || "Component"})`;
+  return Wrapped;
+}

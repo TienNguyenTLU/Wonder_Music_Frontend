@@ -1,8 +1,7 @@
 'use client'
 import { useState } from 'react'
-import { Poppins } from 'next/font/google'
+import Link from 'next/link'
 import { Search } from 'lucide-react'
-const poppins = Poppins({ subsets: ['latin'], weight: ['400', '600', '700'] })
 type SearchBarProps = {
   placeholder?: string
   onSearch?: (term: string) => void
@@ -18,35 +17,32 @@ export default function SearchBar({ placeholder = 'Search music, artists, playli
   }
 
   return (
-    <div className={`${poppins.className} mx-auto max-w-6xl px-6`}>
-        <h3 className="text-3xl mx-auto font-bold text-white/90 mb-6">Explore music, artists, playlists...</h3>
-        <div className="flex justify-center gap-4">
-        <form role="search" onSubmit={submit} className="relative w-full md:w-[640px]">
-        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-black/70">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
-            <path d="M20 20l-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </span>
+    <section className="border-b border-white/8">
+      <div className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12 lg:py-20">
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="mb-2 text-sm text-[#f16b42]">Find your next listen</p>
+            <h2 className="text-3xl font-semibold tracking-[-0.02em] text-white sm:text-4xl">Explore Wonder Music</h2>
+          </div>
+          <Link href="/home/upload" className="text-sm font-medium text-white/65 transition-colors hover:text-white">Upload a track</Link>
+        </div>
+        <form role="search" onSubmit={submit} className="relative">
+        <Search className="absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-white/48" aria-hidden="true" />
         <input
           type="search"
           value={term}
           onChange={(e) => setTerm(e.target.value)}
           placeholder={placeholder}
-          className="w-full rounded-3xl bg-white text-black pl-12 pr-28 py-3 shadow transition focus:outline-none focus:ring-2 focus:ring-black/20"
+          className="h-16 w-full rounded-xl border border-white/10 bg-[#171718] pl-14 pr-32 text-base text-white placeholder:text-white/38 transition-colors focus:border-white/25 focus:outline-none"
         />
         <button
           type="submit"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-3xl text-black px-4 py-2 hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black/20"
+          className="absolute right-2 top-1/2 h-12 -translate-y-1/2 rounded-lg bg-[#f4f1ec] px-5 text-sm font-semibold text-[#171718] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-[#f16b42]"
         >
-            <Search className="text-black w-5 h-5" />
+          Search
         </button>
       </form>
-      <p className="text-white/90 text-md mt-4">
-        or
-      </p>
-      <a href="/" className="text-center rounded-full bg-white text-black px-3 py-3 transform transition-all duration-300 hover:scale-110">Upload your own! </a>
-        </div>
-    </div>
+      </div>
+    </section>
   )
 }

@@ -1,25 +1,28 @@
 'use client'
 
 import Link from 'next/link'
-import { Poppins } from 'next/font/google'
-
-const poppins = Poppins({ subsets: ['latin'], weight: ['400', '600', '700'] })
-
 export default function TopBar() {
   return (
-    <header className={`${poppins.className} w-full`}>
-      <div className="mx-auto max-w-6xl px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="text-[#ff6500] text-lg font-semibold transform transition-all duration-300 hover:scale-110 hover:text-white/90">Wonder Music</Link>
-          <nav className="hidden md:flex items-center gap-4">
-            <Link href="/music" className="text-white/90 transform transition-all duration-300 hover:scale-120 hover:text-white">Music</Link>
-            <Link href="/artist" className="text-white/90 transform transition-all duration-300 hover:scale-120 hover:text-white">Artist</Link>
-            <Link href="/explore" className="text-white/90 transform transition-all duration-300 hover:scale-120 hover:text-white">Explore</Link>
+    <header className="absolute inset-x-0 top-0 z-30">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
+        <div className="flex items-center gap-8">
+          <Link href="/" className="flex items-center gap-3 text-lg font-semibold text-white">
+            <span className="grid h-8 w-8 grid-cols-3 items-end gap-[2px] rounded-full border border-white/20 p-[7px]" aria-hidden="true">
+              <span className="h-2 rounded-sm bg-[#f16b42]" />
+              <span className="h-4 rounded-sm bg-[#f16b42]" />
+              <span className="h-3 rounded-sm bg-[#f16b42]" />
+            </span>
+            Wonder Music
+          </Link>
+          <nav className="hidden items-center gap-6 text-sm text-white/75 md:flex" aria-label="Primary navigation">
+            <Link href="/home/music" className="transition-colors hover:text-white">Music</Link>
+            <Link href="/home/artists" className="transition-colors hover:text-white">Artists</Link>
+            <Link href="/home" className="transition-colors hover:text-white">Explore</Link>
           </nav>
         </div>
-        <div className="flex items-center gap-3">
-          <Link href="/login" className="rounded-3xl bg-white text-black px-4 py-2 transform transition-all duration-300 hover:scale-110 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-black/20">Login</Link>
-          <Link href="/signup" className="rounded-3xl bg-white text-black px-4 py-2 transform transition-all duration-300 hover:scale-110 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-black/20">Sign up</Link>
+        <div className="flex items-center gap-4">
+          <Link href="/login" className="hidden text-sm text-white/80 transition-colors hover:text-white sm:block">Log in</Link>
+          <Link href="/signup" className="rounded-lg bg-[#f4f1ec] px-4 py-2.5 text-sm font-semibold text-[#171718] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-white">Sign up</Link>
         </div>
       </div>
     </header>

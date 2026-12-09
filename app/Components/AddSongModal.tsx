@@ -4,8 +4,10 @@ import { useEffect, useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
-import axiosClient from "../axios/axios"
+import { http } from "../axios/axios"
+import { getErrorMessage } from "../lib/errors"
 import { toast } from "sonner"
+import type { Artist, Genre } from "../types"
 
 type Props = {
   open: boolean
@@ -40,41 +42,47 @@ type FormValues = z.infer<typeof schema>
 
 export default function AddSongModal({ open, onOpenChange, onCreated }: Props) {
   const [submitting, setSubmitting] = useState(false)
-  const [artists, setArtists] = useState<any[]>([])
-  const [genres, setGenres] = useState<any[]>([])
+  const [artists, setArtists] = useState<Artist[]>([])
+  const [genres, setGenres] = useState<Genre[]>([])
 
   const { register, handleSubmit, reset, control, formState: { errors } } = useForm<FormValues>({
-    resolver: zodResolver(schema as any),
+    resolver: zodResolver(schema),
     mode: "onChange",
-    defaultValues: { title: "", description: "", artistId: "", genreId: "" } as any,
+    defaultValues: { title: "", description: "", artistId: "", genreId: "" },
   })
 
   useEffect(() => {
-    axiosClient.get("/api/artists").then((res: any) => {
-      setArtists(Array.isArray(res) ? res : [])
-    }).catch(() => {})
-    axiosClient.get("/api/genres").then((res: any) => {
-      setGenres(Array.isArray(res) ? res : [])
-    }).catch(() => {})
+    let cancelled = false
+    http.get<Artist[]>("/api/artists")
+      .then((res) => { if (!cancelled) setArtists(Array.isArray(res) ? res : []) })
+      .catch(() => {})
+    http.get<Genre[]>("/api/genres")
+      .then((res) => { if (!cancelled) setGenres(Array.isArray(res) ? res : []) })
+      .catch(() => {})
+    return () => { cancelled = true }
   }, [])
 
   async function onSubmit(values: FormValues) {
     try {
       setSubmitting(true)
       const fd = new FormData()
-      const payload = { title: values.title, description: values.description || "", artistId: values.artistId, genreId: (values as any).genreId }
+      const payload = {
+        title: values.title,
+        description: values.description || "",
+        artistId: values.artistId,
+        genreId: values.genreId
+      }
       const blob = new Blob([JSON.stringify(payload)], { type: "application/json" })
       fd.append("song", blob)
       fd.append("image", values.cover[0])
       fd.append("file", values.file[0])
-      await axiosClient.post("/api/songs", fd, { headers: { "Content-Type": "multipart/form-data" } })
+      await http.post("/api/songs", fd)
       toast.success("Song created")
       reset()
       onOpenChange(false)
       onCreated?.()
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || "Failed to create song"
-      toast.error(msg)
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Failed to create song"))
     } finally {
       setSubmitting(false)
     }
@@ -96,14 +104,14 @@ export default function AddSongModal({ open, onOpenChange, onCreated }: Props) {
             <div>
               <label className="block text-sm font-medium mb-1.5">Description</label>
               <textarea {...register("description")} className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm min-h-[80px] focus:outline-none focus:ring-2 focus:ring-green-500 transition resize-none" placeholder="Describe your song" />
-              {errors.description && <p className="mt-1 text-xs text-red-400">{errors.description.message as any}</p>}
+              {errors.description && <p className="mt-1 text-xs text-red-400">{errors.description.message}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium mb-1.5">Artist</label>
               <Controller name="artistId" control={control} render={({ field }) => (
                 <select {...field} className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 transition">
                   <option value="">Select an artist</option>
-                  {artists.map((a: any) => (
+                  {artists.map((a) => (
                     <option key={a.id ?? a.name} value={String(a.id ?? a.name)}>{a.name}</option>
                   ))}
                 </select>
@@ -115,22 +123,22 @@ export default function AddSongModal({ open, onOpenChange, onCreated }: Props) {
               <Controller name="genreId" control={control} render={({ field }) => (
                 <select {...field} className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 transition">
                   <option value="">Select a genre</option>
-                  {genres.map((g: any) => (
+                  {genres.map((g) => (
                     <option key={g.id} value={String(g.id)}>{g.name}</option>
                   ))}
                 </select>
               )}/>
-              {errors.genreId && <p className="mt-1 text-xs text-red-400">{errors.genreId.message}</p>} 
+              {errors.genreId && <p className="mt-1 text-xs text-red-400">{errors.genreId.message}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium mb-1.5">Cover Image</label>
               <input type="file" accept="image/*" {...register("cover")} className="block w-full text-sm text-zinc-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-zinc-700 file:text-white hover:file:bg-zinc-600 cursor-pointer" />
-              {errors.cover && <p className="mt-1 text-xs text-red-400">{errors.cover.message as any}</p>}
+              {errors.cover && <p className="mt-1 text-xs text-red-400">{errors.cover.message}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium mb-1.5">MP3 File</label>
               <input type="file" accept="audio/mpeg" {...register("file")} className="block w-full text-sm text-zinc-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-zinc-700 file:text-white hover:file:bg-zinc-600 cursor-pointer" />
-              {errors.file && <p className="mt-1 text-xs text-red-400">{errors.file.message as any}</p>}
+              {errors.file && <p className="mt-1 text-xs text-red-400">{errors.file.message}</p>}
             </div>
             <div className="flex items-center justify-end gap-3 pt-4">
               <Dialog.Close asChild>
@@ -144,4 +152,3 @@ export default function AddSongModal({ open, onOpenChange, onCreated }: Props) {
     </Dialog.Root>
   )
 }
-

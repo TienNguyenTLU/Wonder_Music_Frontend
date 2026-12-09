@@ -1,53 +1,57 @@
 "use client"
 
 import { useEffect, useState, useMemo } from "react"
-import axiosClient from "../axios/axios"
-import { CldImage } from "next-cloudinary"
+import Image from "next/image"
+import { http } from "../axios/axios"
 import { Search, Clock, ListPlus, Play } from "lucide-react"
 import AddToPlaylistModal from "./AddToPlaylistModal"
 import { toast } from "sonner"
 import Player from "./player"
+import type { Song, Track } from "../types"
 
 type Props = {
   title: string
   endpoint?: string
   defaultSort?: "newest" | "az" | "za"
-  songs?: any[] // Optional: pass songs directly if not fetching
+  /** Optional: pass songs directly instead of fetching. */
+  songs?: Song[]
 }
 
 export default function SongList({ title, endpoint = "/api/songs", defaultSort = "newest", songs: initialSongs }: Props) {
-  const [songs, setSongs] = useState<any[]>(initialSongs || [])
+  const [songs, setSongs] = useState<Song[]>(initialSongs ?? [])
   const [search, setSearch] = useState("")
   const [sortType, setSortType] = useState<"az" | "za" | "newest">(defaultSort)
-  
+
   // Player state
-  const [queue, setQueue] = useState<any[]>([])
+  const [queue, setQueue] = useState<Track[]>([])
   const [autoPlay, setAutoPlay] = useState(false)
-  const [playKey, setPlayKey] = useState("")
+  const [playToken, setPlayToken] = useState(0)
 
   // Modal state
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [selectedSongId, setSelectedSongId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (initialSongs) {
-        setSongs(initialSongs)
-        return
-    }
-    axiosClient.get(endpoint).then((res: any) => {
-        const list = Array.isArray(res) ? res : (res?.data || [])
-        setSongs(list)
-    }).catch(() => toast.error("Failed to load songs"))
+    if (initialSongs) return
+    let cancelled = false
+    http.get<Song[]>(endpoint)
+      .then((res) => {
+        if (!cancelled) setSongs(Array.isArray(res) ? res : [])
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Failed to load songs")
+      })
+    return () => { cancelled = true }
   }, [endpoint, initialSongs])
 
   const filtered = useMemo(() => {
     let list = [...songs]
-    
+
     // Filter
     if (search) {
       const q = search.toLowerCase()
-      list = list.filter(s => 
-        (s.title || s.songName || "").toLowerCase().includes(q) || 
+      list = list.filter(s =>
+        (s.title || s.songName || "").toLowerCase().includes(q) ||
         (s.artistName || s.artist?.name || "").toLowerCase().includes(q)
       )
     }
@@ -55,7 +59,7 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
     // Sort
     list.sort((a, b) => {
       if (sortType === "newest") {
-        return new Date(b.createdAt || b.songCreatedAt).getTime() - new Date(a.createdAt || a.songCreatedAt).getTime()
+        return new Date(b.createdAt || b.songCreatedAt || 0).getTime() - new Date(a.createdAt || a.songCreatedAt || 0).getTime()
       }
       const na = (a.title || a.songName || "").toLowerCase()
       const nb = (b.title || b.songName || "").toLowerCase()
@@ -67,15 +71,15 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
     return list
   }, [songs, search, sortType])
 
-  function play(song: any) {
+  function play(song: Song) {
     setQueue([{
-        src: song.fileUrl,
-        title: song.title || song.songName,
-        artist: song.artistName || song.artist?.name || "Unknown",
-        cover: song.coverUrl || song.songCoverUrl || "/1.jpeg"
+      src: song.fileUrl || "",
+      title: song.title || song.songName || "Untitled",
+      artist: song.artistName || song.artist?.name || "Unknown",
+      cover: song.coverUrl || song.songCoverUrl || "/1.jpeg"
     }])
     setAutoPlay(true)
-    setPlayKey(Math.random().toString())
+    setPlayToken((t) => t + 1)
   }
 
   function openAddToPlaylist(e: React.MouseEvent, songId: string) {
@@ -84,7 +88,7 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
     setAddModalOpen(true)
   }
 
-  function fmtDate(d: string) {
+  function fmtDate(d?: string) {
     if (!d) return "-"
     return new Date(d).toLocaleDateString()
   }
@@ -98,17 +102,17 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
             <div className="flex items-center gap-4">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50" width={18} />
-                <input 
-                  type="text" 
-                  placeholder="Search songs..." 
-                  value={search} 
+                <input
+                  type="text"
+                  placeholder="Search songs..."
+                  value={search}
                   onChange={e => setSearch(e.target.value)}
                   className="bg-white/10 border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-white/30 transition w-64"
                 />
               </div>
-              <select 
+              <select
                 value={sortType}
-                onChange={(e) => setSortType(e.target.value as any)}
+                onChange={(e) => setSortType(e.target.value as "az" | "za" | "newest")}
                 className="bg-white/10 border border-white/10 rounded-full px-4 py-2 text-sm focus:outline-none cursor-pointer"
               >
                 <option value="newest" className="bg-[#222]">Newest</option>
@@ -130,20 +134,21 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
           {/* List */}
           <div className="space-y-1">
             {filtered.map((song, i) => (
-              <div 
-                key={song.id}
+              <div
+                key={song.id ?? i}
                 className="group grid grid-cols-[40px_2fr_1fr_120px_60px] items-center gap-4 px-4 py-2 rounded-lg hover:bg-white/10 transition cursor-pointer"
                 onClick={() => play(song)}
               >
                 <div className="text-white/50 group-hover:text-white">{i + 1}</div>
-                
+
                 {/* Title & Cover */}
                 <div className="flex items-center gap-3 overflow-hidden">
                   <div className="relative w-10 h-10 rounded overflow-hidden bg-white/5 flex-shrink-0">
-                    <CldImage 
-                      src={song.coverUrl || song.songCoverUrl || "/1.jpeg"} 
-                      alt={song.title || "Song"} 
-                      fill 
+                    <Image
+                      src={song.coverUrl || song.songCoverUrl || "/1.jpeg"}
+                      alt={song.title || "Song"}
+                      fill
+                      sizes="40px"
                       className="object-cover"
                     />
                     <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition">
@@ -165,10 +170,11 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
 
                 {/* Add Button */}
                 <div className="flex justify-center">
-                  <button 
-                    onClick={(e) => openAddToPlaylist(e, song.id)}
+                  <button
+                    onClick={(e) => openAddToPlaylist(e, String(song.id ?? ""))}
                     className="p-2 rounded-full hover:bg-white/20 text-white/50 hover:text-white transition"
                     title="Add to playlist"
+                    aria-label="Add to playlist"
                   >
                     <ListPlus width={18} />
                   </button>
@@ -181,12 +187,12 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
           </div>
         </div>
 
-        <Player key={playKey} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
-        
-        <AddToPlaylistModal 
-          open={addModalOpen} 
-          onOpenChange={setAddModalOpen} 
-          songId={selectedSongId} 
+        <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
+
+        <AddToPlaylistModal
+          open={addModalOpen}
+          onOpenChange={setAddModalOpen}
+          songId={selectedSongId}
         />
     </div>
   )

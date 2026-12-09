@@ -1,113 +1,86 @@
 'use client'
 import { useSearchParams } from "next/navigation"
-import { useState, useEffect, useMemo } from "react"
-import axiosClient from "../axios/axios"
+import { Suspense, useState, useEffect, useMemo } from "react"
+import Image from "next/image"
+import { http } from "../axios/axios"
 import Sidebar from "../Components/sidebar"
 import Player from "../Components/player"
-import { CldImage } from "next-cloudinary"
 import { ListPlus } from "lucide-react"
 import { toast } from "sonner"
+import type { Genre, Playlist, Song, Track } from "../types"
 
-export default function CategoryPage() {
+const PALETTES: [string, string][] = [
+  ["#22c55e", "#14b8a6"],
+  ["#3b82f6", "#9333ea"],
+  ["#f59e0b", "#ef4444"],
+  ["#06b6d4", "#10b981"],
+  ["#8b5cf6", "#ec4899"],
+]
+
+function CategoryContent() {
   const searchParams = useSearchParams()
   const idParam = searchParams.get("id")
-  const [header, setHeader] = useState<any>({})
-  const [songs, setSongs] = useState<any>([])
-  const [queue, setQueue] = useState<any[]>([])
+  const [header, setHeader] = useState<Genre | null>(null)
+  const [songs, setSongs] = useState<Song[]>([])
+  const [queue, setQueue] = useState<Track[]>([])
   const [autoPlay, setAutoPlay] = useState(false)
-  const [playlists, setPlaylists] = useState<any[]>([])
+  const [playlists, setPlaylists] = useState<Playlist[]>([])
   const [selectingIndex, setSelectingIndex] = useState<number | null>(null)
-  const [bgColors, setBgColors] = useState<string[]>(["#3b82f6", "#9333ea"])
+  const [bgColors, setBgColors] = useState<[string, string]>(PALETTES[0])
   const [sortAsc, setSortAsc] = useState(true)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [playToken, setPlayToken] = useState(0)
 
   useEffect(() => {
     if (!idParam) return
-    axiosClient
-      .get(`/api/genres/${idParam}`)
-      .then((res: any) => {
-        const data = res?.data ?? res
-        setHeader(data || {})
-        const palettes = [
-          ["#22c55e", "#14b8a6"],
-          ["#3b82f6", "#9333ea"],
-          ["#f59e0b", "#ef4444"],
-          ["#06b6d4", "#10b981"],
-          ["#8b5cf6", "#ec4899"],
-        ]
-        const pick = palettes[Math.floor(Math.random() * palettes.length)]
-        setBgColors(pick)
+    let cancelled = false
+    http.get<Genre>(`/api/genres/${idParam}`)
+      .then((res) => {
+        if (cancelled) return
+        setHeader(res ?? null)
+        // Deterministic palette per genre: keeps render pure.
+        const idx = Math.abs(Number(idParam)) % PALETTES.length || 0
+        setBgColors(PALETTES[idx])
       })
       .catch(() => {})
+    return () => { cancelled = true }
   }, [idParam])
 
   useEffect(() => {
     if (!idParam) return
-    axiosClient
-      .get(`/api/songs/genre/${idParam}`)
-      .then((res: any) => {
-        const data = res?.data ?? res
-        const list = Array.isArray(data) ? data : Array.isArray(data?.content) ? data.content : []
-        setSongs(list)
+    let cancelled = false
+    http.get<Song[]>(`/api/songs/genre/${idParam}`)
+      .then((res) => {
+        if (!cancelled) setSongs(Array.isArray(res) ? res : [])
       })
       .catch(() => {})
+    return () => { cancelled = true }
   }, [idParam])
 
   useEffect(() => {
-    axiosClient
-      .get('/api/playlists/me')
-      .then((res: any) => {
-        const data = res?.data ?? res
-        const list = Array.isArray(data) ? data : []
-        setPlaylists(list.map((p: any) => ({ id: p?.id, title: p?.title || p?.name || 'Untitled' })))
+    let cancelled = false
+    http.get<Playlist[]>('/api/playlists/me')
+      .then((res) => {
+        if (!cancelled) setPlaylists(Array.isArray(res) ? res : [])
       })
       .catch(() => {})
+    return () => { cancelled = true }
   }, [])
 
-  function makeTrack(s: any) {
-    const src = s?.fileUrl || s?.src || s?.file || ''
-    const title = s?.title || s?.songName || s?.name || 'Untitled'
-    const artist = s?.artistName || s?.artist?.name || 'Unknown'
-    const cover = s?.songCoverUrl || s?.coverUrl || s?.thumbnailUrl || '/1.jpeg'
-    return { src, title, artist, cover }
-  }
-
-  function play(index: number) {
-    const list = Array.isArray(songs) ? songs : []
-    const mapped = list.map(makeTrack).filter((t) => t.src)
-    if (!mapped.length) return
-    const q = [...mapped.slice(index), ...mapped.slice(0, index)]
-    setQueue(q)
-    setAutoPlay(true)
-  }
-
-  function handleAdd(songId: any, playlistId: string) {
-    console.log('Added to playlist', songId, playlistId)
-    axiosClient
-      .get(`/api/playlist-songs/playlist/${playlistId}`)
-      .then((res: any) => {
-        const data = res?.data ?? res
-        const list = Array.isArray(data) ? data : []
-        const exists = list.some((s: any) => s?.song?.id === songId)
-        if (exists) {
-          toast.error('Song already in playlist')
-        }
-        else
-        {
-          axiosClient
-        .post(`/api/playlist-songs`, { songId: songId , playlistId })
-        .then(() => { toast.success('Added to playlist') })
-        .catch(() => {})
-        }
-      })
-      .catch(() => {})
+  function makeTrack(s: Song): Track {
+    return {
+      src: s?.fileUrl || "",
+      title: s?.title || s?.songName || 'Untitled',
+      artist: s?.artistName || s?.artist?.name || 'Unknown',
+      cover: s?.coverUrl || s?.songCoverUrl || '/1.jpeg'
+    }
   }
 
   const sortedSongs = useMemo(() => {
-    const list = Array.isArray(songs) ? [...songs] : []
-    const norm = (v: any) => String(v || '').toLowerCase().trim()
-    list.sort((a: any, b: any) => {
+    const list = [...songs]
+    const norm = (v?: string) => String(v || '').toLowerCase().trim()
+    list.sort((a, b) => {
       const at = norm(a?.title || a?.songName)
       const bt = norm(b?.title || b?.songName)
       if (at < bt) return sortAsc ? -1 : 1
@@ -118,17 +91,39 @@ export default function CategoryPage() {
   }, [songs, sortAsc])
 
   const totalPages = Math.max(1, Math.ceil(sortedSongs.length / pageSize))
-
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages)
-  }, [totalPages, page])
+  const currentPage = Math.min(page, totalPages)
 
   const displaySongs = useMemo(() => {
-    const start = (page - 1) * pageSize
+    const start = (currentPage - 1) * pageSize
     return sortedSongs.slice(start, start + pageSize)
-  }, [sortedSongs, page, pageSize])
+  }, [sortedSongs, currentPage, pageSize])
 
-  function fmtDuration(raw: any) {
+  function play(song: Song) {
+    const mapped = sortedSongs.map(makeTrack).filter((t) => t.src)
+    if (!mapped.length) return
+    const index = Math.max(0, sortedSongs.findIndex((s) => s === song))
+    const q = [...mapped.slice(index), ...mapped.slice(0, index)]
+    setQueue(q)
+    setAutoPlay(true)
+    setPlayToken((t) => t + 1)
+  }
+
+  function handleAdd(songId: string | number, playlistId: string | number) {
+    http.get<{ song?: Song | null }[]>(`/api/playlist-songs/playlist/${playlistId}`)
+      .then((list) => {
+        const exists = Array.isArray(list) && list.some((s) => String(s?.song?.id) === String(songId))
+        if (exists) {
+          toast.error('Song already in playlist')
+        } else {
+          http.post(`/api/playlist-songs`, { songId, playlistId })
+            .then(() => { toast.success('Added to playlist') })
+            .catch(() => { toast.error('Failed to add to playlist') })
+        }
+      })
+      .catch(() => { toast.error('Failed to check playlist') })
+  }
+
+  function fmtDuration(raw?: number | string) {
     if (raw == null) return "--:--"
     if (typeof raw === 'string') {
       const m = raw.match(/^\d{1,2}:\d{2}$/)
@@ -147,7 +142,8 @@ export default function CategoryPage() {
     const sec = Math.floor(s % 60)
     return `${m}:${String(sec).padStart(2, '0')}`
   }
-  function fmtDate(input: any) {
+
+  function fmtDate(input?: string) {
     if (!input) return ""
     const d = new Date(input)
     if (isNaN(d.getTime())) return ""
@@ -156,8 +152,9 @@ export default function CategoryPage() {
     const dd = String(d.getDate()).padStart(2, '0')
     return `${y}-${m}-${dd}`
   }
-  const headerName = header?.title || header?.name || idParam || 'Genre'
-  const genreCover = header?.coverUrl || header?.imageUrl || '/1.jpeg'
+
+  const headerName = header?.name || idParam || 'Genre'
+  const genreCover = header?.imageUrl || '/1.jpeg'
 
   return (
     <div className="min-h-screen bg-[#121212] text-white">
@@ -170,7 +167,7 @@ export default function CategoryPage() {
                 <div className="absolute inset-0 bg-black/20" />
                 <div className="absolute left-5 bottom-5 flex items-center gap-4">
                   <div className="relative w-16 h-16 rounded-xl overflow-hidden ring-2 ring-white/20">
-                    <CldImage src={genreCover} alt={headerName} fill className="object-cover" />
+                    <Image src={genreCover} alt={headerName} fill sizes="64px" className="object-cover" />
                   </div>
                   <div>
                     <div className="text-xl font-semibold">{headerName}</div>
@@ -192,15 +189,15 @@ export default function CategoryPage() {
               <div className="hidden md:block">Action</div>
             </div>
             <ul className="divide-y divide-white/10">
-              {displaySongs.map((t: any, i: number) => (
+              {displaySongs.map((t, i) => (
                 <li key={`${t.id ?? i}`} className="grid grid-cols-[40px_1fr] md:grid-cols-[60px_2fr_1fr_1fr_100px_120px] items-center gap-3 px-4 py-2 text-white/90 hover:bg-white/10 transition">
-                <div className="text-white/60 text-sm">{i + 1}</div>
+                <div className="text-white/60 text-sm">{(currentPage - 1) * pageSize + i + 1}</div>
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="relative w-10 h-10 rounded-md overflow-hidden">
-                    <CldImage src={(t?.coverUrl)} alt={t?.songName || "Untitled"} fill className="object-cover" />
+                    <Image src={t?.coverUrl || t?.songCoverUrl || "/1.jpeg"} alt={t?.songName || t?.title || "Untitled"} fill sizes="40px" className="object-cover" />
                     <button
                       type="button"
-                      onClick={() => play(i)}
+                      onClick={() => play(t)}
                       className="absolute bottom-1 right-1 rounded-full bg-white text-black p-1 shadow"
                       aria-label="Play"
                     >
@@ -208,18 +205,19 @@ export default function CategoryPage() {
                     </button>
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm truncate">{t?.title || "Untitled"}</div>
-                    <div className="md:hidden text-white/60 text-xs truncate">{t?.artist.name || "Unknown"}</div>
+                    <div className="text-sm truncate">{t?.title || t?.songName || "Untitled"}</div>
+                    <div className="md:hidden text-white/60 text-xs truncate">{t?.artistName || t?.artist?.name || "Unknown"}</div>
                   </div>
                 </div>
-                <div className="hidden md:block text-white/70 text-sm truncate">{t?.artist.name || "Unknown"}</div>
-                <div className="hidden md:block text-right text-white/70 text-sm truncate">{fmtDate(t?.addedAt)}</div>
-                <div className="hidden md:block text-right text-white/60 text-sm">{fmtDuration(t?.duration ?? t?.length)}</div>
+                <div className="hidden md:block text-white/70 text-sm truncate">{t?.artistName || t?.artist?.name || "Unknown"}</div>
+                <div className="hidden md:block text-right text-white/70 text-sm truncate">{fmtDate(t?.createdAt || t?.songCreatedAt)}</div>
+                <div className="hidden md:block text-right text-white/60 text-sm">{fmtDuration(t?.duration)}</div>
                 <div className="hidden md:flex items-center justify-end gap-2 relative">
                   <button
                     type="button"
                     onClick={() => setSelectingIndex(selectingIndex === i ? null : i)}
                     className="rounded-3xl bg-black text-white px-3 py-1.5 text-sm shadow hover:bg-white/20 transition"
+                    aria-label="Add to playlist"
                   >
                     <ListPlus width={16} height={16} />
                   </button>
@@ -227,13 +225,13 @@ export default function CategoryPage() {
                     <div className="absolute right-0 top-10 z-10 w-52 rounded-xl bg-[#1f1f1f] border border-white/10 shadow">
                       <div className="px-3 py-2 text-white/60 text-xs">Select playlist</div>
                       <ul className="max-h-56 overflow-auto">
-                        {playlists.map((p: any, idx2: number) => (
-                          <li key={idx2}>
+                        {playlists.map((p, idx2) => (
+                          <li key={p.id ?? idx2}>
                             <button
-                              onClick={() => handleAdd(t.id, p.id)}
+                              onClick={() => handleAdd(t.id ?? "", p.id ?? "")}
                               className="w-full text-left px-3 py-2 hover:bg-white/10 text-white/90"
                             >
-                              {p.title}
+                              {p.name || p.title || "Untitled"}
                             </button>
                           </li>
                         ))}
@@ -255,14 +253,22 @@ export default function CategoryPage() {
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={() => setPage((p) => Math.max(1, p - 1))} className="px-3 py-1 rounded bg-white/10 hover:bg-white/20">Prev</button>
-                <span className="text-white/70 text-sm">{page} / {totalPages}</span>
+                <span className="text-white/70 text-sm">{currentPage} / {totalPages}</span>
                 <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="px-3 py-1 rounded bg-white/10 hover:bg-white/20">Next</button>
               </div>
             </div>
           </div>
         </div>
       </div>
-      <Player queue={queue} autoPlay={autoPlay} offsetLeft={280} />
+      <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
     </div>
+  )
+}
+
+export default function CategoryPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#121212] text-white p-8">Loading category...</div>}>
+      <CategoryContent />
+    </Suspense>
   )
 }

@@ -1,21 +1,23 @@
 "use client"
 
 import { useState, useEffect, useMemo } from "react"
-import axiosClient from "../axios/axios"
-import { CldImage } from "next-cloudinary"
+import Image from "next/image"
+import { http } from "../axios/axios"
 import Link from "next/link"
 import { Search } from "lucide-react"
+import type { Artist } from "../types"
 
 export default function ArtistsPage() {
-  const [artists, setArtists] = useState<any[]>([])
+  const [artists, setArtists] = useState<Artist[]>([])
   const [search, setSearch] = useState("")
   const [sortAsc, setSortAsc] = useState(true)
 
   useEffect(() => {
-    axiosClient.get("/api/artists").then((res: any) => {
-      const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : []
-      setArtists(list)
+    let cancelled = false
+    http.get<Artist[]>("/api/artists").then((res) => {
+      if (!cancelled) setArtists(Array.isArray(res) ? res : [])
     }).catch(() => {})
+    return () => { cancelled = true }
   }, [])
 
   const filtered = useMemo(() => {
@@ -41,15 +43,15 @@ export default function ArtistsPage() {
         <div className="flex items-center gap-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50" width={18} />
-            <input 
-              type="text" 
-              placeholder="Search artists..." 
-              value={search} 
+            <input
+              type="text"
+              placeholder="Search artists..."
+              value={search}
               onChange={e => setSearch(e.target.value)}
               className="bg-white/10 border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-white/30 transition w-64"
             />
           </div>
-          <button 
+          <button
             onClick={() => setSortAsc(!sortAsc)}
             className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-sm transition"
           >
@@ -59,18 +61,19 @@ export default function ArtistsPage() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-        {filtered.map((artist: any) => (
-          <Link 
-            key={artist.id} 
+        {filtered.map((artist, i) => (
+          <Link
+            key={artist.id ?? i}
             href={`/home/artist/${artist.id}`}
             className="group bg-white/5 hover:bg-white/10 p-4 rounded-2xl transition flex flex-col items-center gap-4 border border-white/5 hover:border-white/20"
           >
             <div className="relative w-32 h-32 rounded-full overflow-hidden shadow-lg group-hover:scale-105 transition duration-300">
-              <CldImage 
-                src={artist.avatarUrl || artist.image || "/1.jpeg"} 
-                alt={artist.name} 
-                fill 
-                className="object-cover" 
+              <Image
+                src={artist.avatarUrl || "/1.jpeg"}
+                alt={artist.name}
+                fill
+                sizes="128px"
+                className="object-cover"
               />
             </div>
             <div className="text-center">

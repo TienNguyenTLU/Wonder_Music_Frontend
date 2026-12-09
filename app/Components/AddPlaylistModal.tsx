@@ -6,7 +6,8 @@ import { useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
-import axiosClient from "../axios/axios"
+import { http } from "../axios/axios"
+import { getErrorMessage } from "../lib/errors"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 
@@ -16,15 +17,13 @@ type Props = {
   onCreated?: () => void
 }
 
-// 1. Helper validate file: Chấp nhận any trước, sau đó mới check kỹ
-// Lý do: FileList khó tính trong TypeScript/SSR
 const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"]
 
 const imageFileSchema = (required: boolean) =>
   z.custom<FileList>()
     .refine((files) => {
-      if (!required) return true // Không bắt buộc -> Cho qua
+      if (!required) return true
       return files instanceof FileList && files.length > 0
     }, "Cover image is required")
     .refine((files) => {
@@ -36,12 +35,10 @@ const imageFileSchema = (required: boolean) =>
       return files[0].size <= MAX_FILE_SIZE
     }, "Image must be smaller than 5MB")
 
-// 2. Định nghĩa Schema
 const schema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").max(100, "Name too long"),
   description: z.string().max(500, "Description too long").optional().or(z.literal("")),
-  // .default(true) giúp giải quyết lỗi "boolean | undefined"
-  public: z.boolean().default(true),
+  public: z.boolean(),
   cover: imageFileSchema(true),
   wallpaper: imageFileSchema(false).optional(),
 })
@@ -50,21 +47,21 @@ type FormValues = z.infer<typeof schema>
 
 export default function AddPlaylistModal({ open, onOpenChange, onCreated }: Props) {
   const [submitting, setSubmitting] = useState(false)
-  const router = useRouter() // Để refresh dữ liệu sau khi tạo
+  const router = useRouter()
 
   const {
     register,
     handleSubmit,
     reset,
     control,
-    formState: { errors, isValid },
+    formState: { errors },
   } = useForm<FormValues>({
-    resolver: zodResolver(schema as any),
+    resolver: zodResolver(schema),
     mode: "onChange",
     defaultValues: {
       name: "",
       description: "",
-      public: true, // Giá trị mặc định khớp với schema
+      public: true,
     },
   })
 
@@ -72,44 +69,33 @@ export default function AddPlaylistModal({ open, onOpenChange, onCreated }: Prop
     try {
       setSubmitting(true)
       const fd = new FormData()
-      // --- 1. XỬ LÝ PHẦN JSON (PlaylistDTO) ---
-      // Tạo object chứa dữ liệu text
       const playlistData = {
-          name: values.name,
-          description: values.description || "",
-          // Gửi true/false (Spring Boot tự hiểu), hoặc 1/0 nếu thích
-          isPublic: values.public 
-      };
-      // QUAN TRỌNG: Ép kiểu nó thành Blob JSON
+        name: values.name,
+        description: values.description || "",
+        isPublic: values.public
+      }
       const jsonBlob = new Blob([JSON.stringify(playlistData)], {
-          type: 'application/json' 
-      });
-      // Append vào FormData với tên key là "playlist" (Khớp với @RequestPart backend)
-      fd.append("playlist", jsonBlob);
-      // --- 2. XỬ LÝ FILE ẢNH ---
+        type: 'application/json'
+      })
+      fd.append("playlist", jsonBlob)
       if (values.cover && values.cover.length > 0) {
-        fd.append("cover", values.cover[0]) // Key "cover" khớp BE
+        fd.append("cover", values.cover[0])
       }
       if (values.wallpaper && values.wallpaper.length > 0) {
-        fd.append("wallpaper", values.wallpaper[0]) // Key "wallpaper" khớp BE
+        fd.append("wallpaper", values.wallpaper[0])
       }
-      // --- 3. GỬI REQUEST ---
-      await axiosClient.post("/api/playlists", fd, {
-        headers: { "Content-Type": "multipart/form-data" },
-      })
+      await http.post("/api/playlists", fd)
       toast.success("Playlist created")
-      // ... Reset form, đóng modal ...
       reset()
       onOpenChange(false)
-      router.refresh() // Refresh dữ liệu ở HomePlaylists
+      router.refresh()
       onCreated?.()
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || "Failed to create playlist"
-      toast.error(msg)
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Failed to create playlist"))
     } finally {
       setSubmitting(false)
     }
-}
+  }
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -131,7 +117,6 @@ export default function AddPlaylistModal({ open, onOpenChange, onCreated }: Prop
                 className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 transition"
                 placeholder="My Playlist"
               />
-              {/* Sửa lỗi hiển thị: Dùng optional chaining */}
               {errors.name && <p className="mt-1 text-xs text-red-400">{errors.name.message}</p>}
             </div>
 

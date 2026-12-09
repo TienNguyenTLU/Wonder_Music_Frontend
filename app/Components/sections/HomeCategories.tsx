@@ -1,56 +1,84 @@
 "use client"
 
-import { CldImage } from "next-cloudinary"
+import Image from "next/image"
 import Link from "next/link"
-import { useEffect, useState } from "react"
-import axiosClient from "../../axios/axios"
-import { Poppins } from "next/font/google"
+import { memo, useEffect, useState } from "react"
+import { ArrowUpRight } from "lucide-react"
+import { http } from "../../axios/axios"
+import { getErrorMessage } from "../../lib/errors"
+import type { Genre } from "../../types"
 
-const poppins = Poppins({ subsets: ["latin"], weight: ["400", "600", "700"] })
-
-type Category = { id: string; name: string; src: string }
-
-export default function HomeCategories() {
-  const [categories, setCategories] = useState<Category[]>([])
+function HomeCategories() {
+  const [categories, setCategories] = useState<Genre[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
   useEffect(() => {
-    axiosClient
-      .get("/api/genres")
-      .then((data: any) => {
-        const list = Array.isArray(data) ? data : []
-        const mapped = list.map((g: any) => ({
-          id: g?.id || "unknown",
-          name: g?.name || g?.genreName || "Unknown",
-          src: g?.imageUrl || g?.cover || "/1.jpeg",
-        }))
-        setCategories(mapped)
+    let cancelled = false
+    http.get<Genre[]>("/api/genres")
+      .then((data) => {
+        if (cancelled) return
+        setCategories(Array.isArray(data) ? data : [])
         setError("")
       })
-      .catch((err: any) => setError(err?.response?.data?.message || "Failed to load genres"))
-      .finally(() => setLoading(false))
+      .catch((err: unknown) => {
+        if (!cancelled) setError(getErrorMessage(err, "Genres could not be loaded."))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true }
   }, [])
 
   return (
-    <section className={`${poppins.className} space-y-4`}>
-      <h2 className="text-white text-3xl font-bold">Explore your music journey</h2>
-      {error && <div className="text-red-500 text-sm">{error}</div>}
+    <section aria-labelledby="home-categories-heading">
+      <div className="mb-5 flex items-end justify-between gap-4">
+        <div>
+          <p className="mb-1.5 text-xs font-semibold tracking-wide text-[#ff815c]">Start with a feeling</p>
+          <h2 id="home-categories-heading" className="text-xl font-semibold tracking-tight text-white sm:text-2xl">Find your frequency</h2>
+        </div>
+        <Link
+          href="/category"
+          prefetch
+          className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-white/55 transition hover:text-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+        >
+          All genres <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
+      </div>
+
+      {error && <p role="alert" className="mb-4 rounded-xl border border-rose-300/15 bg-rose-300/[0.06] px-4 py-3 text-sm text-rose-200">{error}</p>}
+
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="relative w-full aspect-square rounded-2xl overflow-hidden bg-white/5 animate-pulse" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, index) => (
+            <div key={index} className="aspect-[1.25] rounded-2xl bg-white/[0.06] motion-safe:animate-pulse" />
           ))}
         </div>
+      ) : categories.length === 0 ? (
+        <p className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-5 py-8 text-sm text-white/50">Genres will appear here once they’re available.</p>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-          {categories.map((cat, i) => (
-            <Link key={i} href={`/category?id=${encodeURIComponent(cat.id)}`} className="relative w-full aspect-square rounded-2xl overflow-hidden hover:bg-white/10 transition">
-              <CldImage src={cat.src} alt={cat.name} fill className="object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-black/0" />
-              <div className="absolute bottom-0 left-0 right-0 p-3">
-                <div className="text-white text-sm font-semibold">{cat.name}</div>
-              </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {categories.slice(0, 10).map((category, index) => (
+            <Link
+              key={category.id ?? category.name}
+              href={`/category?id=${encodeURIComponent(String(category.id ?? ""))}`}
+              prefetch={false}
+              className="group relative isolate aspect-[1.25] overflow-hidden rounded-2xl bg-[#17120f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f16b42]"
+            >
+              <Image
+                src={category.imageUrl || "/1.jpeg"}
+                alt=""
+                fill
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                className="object-cover transition duration-500 group-hover:scale-105 motion-reduce:transition-none"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/5" />
+              <span className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-black/25 text-xs font-medium text-white/80 backdrop-blur">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span className="absolute inset-x-4 bottom-4 text-base font-semibold tracking-tight text-white sm:text-lg">
+                {category.name}
+              </span>
             </Link>
           ))}
         </div>
@@ -59,3 +87,4 @@ export default function HomeCategories() {
   )
 }
 
+export default memo(HomeCategories)

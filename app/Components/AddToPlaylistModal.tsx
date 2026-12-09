@@ -2,10 +2,12 @@
 
 import * as Dialog from "@radix-ui/react-dialog"
 import { useEffect, useState } from "react"
-import axiosClient from "../axios/axios"
+import Image from "next/image"
+import { http } from "../axios/axios"
+import { getErrorMessage } from "../lib/errors"
 import { toast } from "sonner"
-import { CldImage } from "next-cloudinary"
 import { Plus } from "lucide-react"
+import type { Playlist } from "../types"
 
 type Props = {
   songId: string | null
@@ -14,44 +16,51 @@ type Props = {
 }
 
 export default function AddToPlaylistModal({ songId, open, onOpenChange }: Props) {
-  const [playlists, setPlaylists] = useState<any[]>([])
-  const [loading, setLoading] = useState(false)
+  const [playlists, setPlaylists] = useState<Playlist[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (open) {
-      setLoading(true)
-      axiosClient.get('/api/playlists/me')
-        .then((res: any) => {
-          const list = Array.isArray(res) ? res : (res?.data || [])
-          setPlaylists(list)
-        })
-        .catch(() => toast.error("Failed to load playlists"))
-        .finally(() => setLoading(false))
-    }
+    if (!open) return
+    let cancelled = false
+    http.get<Playlist[]>('/api/playlists/me')
+      .then((res) => {
+        if (!cancelled) setPlaylists(Array.isArray(res) ? res : [])
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Failed to load playlists")
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true }
   }, [open])
+
+  function handleOpenChange(next: boolean) {
+    if (next) setLoading(true)
+    onOpenChange(next)
+  }
 
   const handleAdd = async (playlistId: string) => {
     if (!songId) return
     try {
-      await axiosClient.post(`/api/playlist-songs`, { 
-        playlistId, 
-        songId 
+      await http.post(`/api/playlist-songs`, {
+        playlistId,
+        songId
       })
       toast.success("Added to playlist")
       onOpenChange(false)
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || "Failed to add to playlist"
-      toast.error(msg)
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Failed to add to playlist"))
     }
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50" />
         <Dialog.Content className="fixed z-50 left-1/2 top-1/2 w-[90vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-[#1e1e1e] text-white border border-white/10 p-6 shadow-xl focus:outline-none">
           <Dialog.Title className="text-xl font-bold mb-4">Add to Playlist</Dialog.Title>
-          
+
           <div className="max-h-[60vh] overflow-y-auto space-y-2 custom-scrollbar">
             {loading ? (
               <div className="text-center text-white/50 py-4">Loading...</div>
@@ -61,14 +70,15 @@ export default function AddToPlaylistModal({ songId, open, onOpenChange }: Props
               playlists.map((p) => (
                 <button
                   key={p.id}
-                  onClick={() => handleAdd(p.id)}
+                  onClick={() => handleAdd(String(p.id ?? ""))}
                   className="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-white/10 transition text-left group"
                 >
                   <div className="relative w-12 h-12 rounded overflow-hidden flex-shrink-0 bg-white/5">
-                    <CldImage 
-                      src={p.coverUrl || p.imageUrl || "/1.jpeg"} 
-                      alt={p.name || p.title} 
-                      fill 
+                    <Image
+                      src={p.coverUrl || p.imageUrl || "/1.jpeg"}
+                      alt={p.name || p.title || "Playlist"}
+                      fill
+                      sizes="48px"
                       className="object-cover"
                     />
                   </div>

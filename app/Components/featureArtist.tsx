@@ -1,29 +1,38 @@
 'use client'
-import { Poppins } from 'next/font/google'
 import { Swiper, SwiperSlide } from 'swiper/react'
-import { Autoplay, Navigation, Pagination, Scrollbar } from 'swiper/modules'
+import { Autoplay } from 'swiper/modules'
 import 'swiper/css'
 import 'swiper/css/navigation'
-import { CldImage } from 'next-cloudinary'
 import Image from 'next/image'
-const poppins = Poppins({ subsets: ['latin'], weight: ['400', '600', '700'] })
 
 const artistNames = ['The Fat Rat', 'Charlie Puth', 'The Weeknd', 'Shawn Mendes', 'Max Ozao', 'Alan Walker']
 const avatars = ['/a1.jpeg', '/a2.jpg', '/a3.jpg', '/a4.jpg', '/a5.jpg', '/a6.jpg']
 
 export default function FeatureArtist() {
   return (
-    <section className={`${poppins.className} mx-auto max-w-6xl px-6`}>
-        <h2 className="text-white text-3xl font-bold text-center mb-8">Feature Artists on Wonder Music</h2>
-      <div className="w-full px-6">
-        <Swiper modules={[Autoplay]} autoplay={{ delay: 3000, disableOnInteraction: false, pauseOnMouseEnter: true }} loop={true} slidesPerView={5}>
+    <section className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-24">
+      <div className="mb-8 flex items-end justify-between">
+        <div>
+          <p className="mb-2 text-sm text-[#f16b42]">From the community</p>
+          <h2 className="text-3xl font-semibold tracking-[-0.02em] text-white sm:text-4xl">Featured artists</h2>
+        </div>
+      </div>
+      <div className="w-full">
+        <Swiper
+          modules={[Autoplay]}
+          autoplay={{ delay: 3200, disableOnInteraction: false, pauseOnMouseEnter: true }}
+          loop={false}
+          slidesPerView={2}
+          spaceBetween={16}
+          breakpoints={{ 640: { slidesPerView: 3, spaceBetween: 20 }, 1024: { slidesPerView: 6, spaceBetween: 24 } }}
+        >
           {avatars.map((src, i) => (
             <SwiperSlide key={i}>
-              <div className="flex flex-col items-center gap-2">
-                <div className="relative w-36 h-36 rounded-full overflow-hidden">
-                  <Image src={src} alt={`Artist ${i + 1}`} fill className="object-cover" />
+              <div className="group flex flex-col items-center">
+                <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-white/8">
+                  <Image src={src} alt={artistNames[i]} fill className="object-cover transition-transform duration-500 group-hover:scale-[1.02]" />
                 </div>
-                <div className="text-white text-sm">{artistNames[i]}</div>
+                <div className="mt-3 text-sm font-medium text-white">{artistNames[i]}</div>
               </div>
             </SwiperSlide>
           ))}

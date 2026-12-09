@@ -1,133 +1,216 @@
 "use client"
+
 import Link from "next/link"
+import Image from "next/image"
+import { useCallback, useEffect, useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import {
+  Disc3,
+  Home,
+  LogOut,
+  Mic2,
+  Music2,
+  Plus,
+  UploadCloud,
+} from "lucide-react"
 import AddPlaylistModal from "./AddPlaylistModal"
-import { CldImage } from "next-cloudinary"
-import { useEffect, useMemo, useState } from "react"
-import { Poppins } from "next/font/google"
-import { userApi } from "../axios/axios"
-import axiosClient from "../axios/axios"
-import { Home, Music, Mic2, UploadCloud } from "lucide-react"
-import { usePathname, useSearchParams } from "next/navigation"
-const poppins = Poppins({ subsets: ["latin"], weight: ["400", "600", "700"] })
-const QUOTES = [
+import { http, userApi } from "../axios/axios"
+import type { Playlist } from "../types"
+
+type SidebarProps = {
+  displayName?: string
+  avatarUrl?: string
+  profileError?: string
+  playlists?: Playlist[]
+  playlistsError?: string
+  onPlaylistsChange?: () => void
+}
+
+const navigation = [
+  { href: "/home", label: "Home", icon: Home },
+  { href: "/home/music", label: "Music", icon: Music2 },
+  { href: "/home/artists", label: "Artists", icon: Mic2 },
+  { href: "/home/upload", label: "Upload", icon: UploadCloud },
+]
+
+const quotes = [
   "Music speaks what cannot be expressed.",
   "Where words fail, music speaks.",
   "Feel the rhythm, live the moment.",
   "Playlist of memories, soundtrack of life.",
-  "Turn up the volume on your story."
+  "Turn up the volume on your story.",
 ]
-export default function Sidebar() {
-  const [name, setName] = useState("Wonder User")
-  const [avatar, setAvatar] = useState<string>("/a1.jpeg")
+
+export default function Sidebar({
+  displayName,
+  avatarUrl,
+  profileError = "",
+  playlists: sharedPlaylists,
+  playlistsError = "",
+  onPlaylistsChange,
+}: SidebarProps) {
+  const [fallbackName, setFallbackName] = useState("Wonder User")
+  const [fallbackAvatar, setFallbackAvatar] = useState("/a1.jpeg")
   const [openAdd, setOpenAdd] = useState(false)
-  const quote = useMemo(() => QUOTES[Math.floor(Math.random() * QUOTES.length)], [])
-  const [playlists, setPlaylists] = useState<{ id: string; title: string; cover?: string; count?: number }[]>([])
+  const [fallbackPlaylists, setFallbackPlaylists] = useState<Playlist[]>([])
+  const [fallbackPlaylistsError, setFallbackPlaylistsError] = useState("")
   const pathname = usePathname()
-  const searchParams = useSearchParams()
+  const router = useRouter()
+  const quote = quotes[pathname.length % quotes.length]
+  const name = displayName ?? fallbackName
+  const avatar = avatarUrl ?? fallbackAvatar
+  const playlists = sharedPlaylists ?? fallbackPlaylists
+  const activePlaylistsError = sharedPlaylists === undefined ? fallbackPlaylistsError : playlistsError
+
+  const loadPlaylists = useCallback(() => {
+    http.get<Playlist[]>("/api/playlists/me")
+      .then((data) => {
+        setFallbackPlaylists(Array.isArray(data) ? data : [])
+        setFallbackPlaylistsError("")
+      })
+      .catch(() => setFallbackPlaylistsError("Your playlists could not be loaded."))
+  }, [])
+
+  useEffect(() => {
+    if (displayName !== undefined && avatarUrl !== undefined) return
+    userApi.me()
+      .then((data) => {
+        if (data?.displayname) setFallbackName(data.displayname)
+        if (data?.avatarUrl) setFallbackAvatar(data.avatarUrl)
+      })
+      .catch(() => {})
+  }, [displayName, avatarUrl])
+
+  useEffect(() => {
+    if (sharedPlaylists !== undefined) return
+    loadPlaylists()
+  }, [loadPlaylists, sharedPlaylists])
 
   function logout() {
     localStorage.removeItem("accessToken")
-    window.location.href = "/login"
+    router.push("/login")
   }
-  useEffect(() => {
-    userApi.me()
-      .then((data: any) => {
 
-        if (data?.displayname) setName(data.displayname)
-        if (data?.avatarUrl) setAvatar(data.avatarUrl)
-      })
-      .catch(() => {})
-  }, [])
-
-  function loadPlaylists() {
-    axiosClient
-      .get('/api/playlists/me')
-      .then((data: any) => {
-        const list = Array.isArray(data) ? data : []
-        const mapped = list.map((p: any) => {
-          const coverRaw = p?.coverUrl || p?.imageUrl || ''
-          const cover = typeof coverRaw === 'string' ? coverRaw.replace(/[`]/g, '').trim() : coverRaw
-          return {
-            id: p?.id || p?.name || 'Untitled',
-            title: p?.title || p?.name || 'Untitled',
-            cover,
-            count: p?.tracks?.length || p?.songsCount || undefined,
-          }
-        })
-        setPlaylists(mapped)
-      })
-      .catch(() => {})
-  }
-  useEffect(() => {
-    loadPlaylists()
-  }, [])
   return (
-    <div className={`${poppins.className} w-full h-full max-w-[280px] px-6 py-6 bg-white/10 backdrop-blur-md border border-white/10 flex flex-col gap-6`}>
-      <div className="flex items-center gap-4">
-        <div
-          className="relative w-12 h-12 rounded-full overflow-hidden ring-2 ring-white/10 cursor-pointer transition-all duration-300 hover:ring-white/30"
-          title="Open account menu">
-          <CldImage src={avatar} alt="User avatar" fill className="object-cover" />
-        </div>
-        <div className="flex-1">
-          <div className="text-white/90 font-semibold">{name}</div>
-          <div className="text-white/70 text-xs mt-1">{quote}</div>
-        </div>
-      </div>
-      <nav className="space-y-2">
-        <Link href="/home" className={`w-full flex items-center gap-3 px-4 py-2 rounded-2xl transition ${pathname === "/home" && !searchParams.get("tab") ? "bg-white/20 text-white" : "text-white/90 hover:bg-white/15"}`}>
-          <Home width={18} height={18} />
-          <span className="text-sm">Home</span>
-        </Link>
-        <Link href="/home/music" className={`w-full flex items-center gap-3 px-4 py-2 rounded-2xl transition ${pathname === "/home/music" ? "bg-white/20 text-white" : "text-white/90 hover:bg-white/15"}`}>
-          <Music width={18} height={18} />
-          <span className="text-sm">Music</span>
-        </Link>
-        <Link href="/home/artists" className={`w-full flex items-center gap-3 px-4 py-2 rounded-2xl transition ${pathname === "/home/artists" ? "bg-white/20 text-white" : "text-white/90 hover:bg-white/15"}`}>
-          <Mic2 width={18} height={18} />
-          <span className="text-sm">Artists</span>
-        </Link>
-        <Link href="/home/upload" className={`w-full flex items-center gap-3 px-4 py-2 rounded-2xl transition ${pathname === "/home/upload" ? "bg-white/20 text-white" : "text-white/90 hover:bg-white/15"}`}>
-          <UploadCloud width={18} height={18} />
-          <span className="text-sm">Your Upload</span>
-        </Link>
+    <aside className="fixed inset-x-0 top-0 z-40 flex h-[68px] items-center justify-between border-b border-white/[0.08] bg-[#0b0908]/95 px-3 backdrop-blur-xl sm:px-5 lg:inset-y-0 lg:left-0 lg:right-auto lg:h-screen lg:w-[var(--sidebar-width,272px)] lg:flex-col lg:items-stretch lg:justify-start lg:gap-8 lg:border-b-0 lg:border-r lg:px-5 lg:py-7">
+      <Link href="/home" prefetch className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f16b42]">
+        <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f16b42] text-[#190d08]">
+          <Disc3 size={21} strokeWidth={2.2} aria-hidden="true" />
+        </span>
+        <span className="text-[15px] font-bold tracking-tight text-white">
+          wonder<span className="text-[#ff815c]">music</span>
+        </span>
+      </Link>
+
+      <nav className="flex items-center gap-0.5 sm:gap-1 lg:flex-col lg:items-stretch lg:gap-1" aria-label="Main navigation">
+        {navigation.map(({ href, label, icon: Icon }) => {
+          const active = href === "/home"
+            ? pathname === href
+            : pathname === href || pathname.startsWith(`${href}/`)
+
+          return (
+            <Link
+              key={href}
+              href={href}
+              prefetch
+              aria-label={label}
+              aria-current={active ? "page" : undefined}
+              title={label}
+              className={`flex h-10 items-center justify-center gap-3 rounded-xl px-2.5 text-sm font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f16b42] sm:px-3 lg:h-11 lg:justify-start lg:px-3.5 ${
+                active
+                  ? "bg-[#f16b42] text-[#190d08]"
+                  : "text-white/60 hover:bg-white/[0.07] hover:text-white"
+              }`}
+            >
+              <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span className="hidden lg:inline">{label}</span>
+            </Link>
+          )
+        })}
       </nav>
-      <div>
-        <button type="button" onClick={() => setOpenAdd(true)} className="w-full inline-flex items-center justify-center rounded-3xl text-white px-4 py-2 transition focus:outline-none focus:ring-2 focus:ring-white/20">
-          + Add a playlist
-        </button>
-      </div>
-      <div className="">
-        <div className="w-full flex items-center justify-between px-4 py-3 text-white/90">
-          <span>Your playlists</span>
+
+      <div className="hidden items-center gap-3 border-t border-white/[0.08] pt-6 lg:flex">
+        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-white/10">
+          <Image src={avatar} alt="" fill sizes="44px" className="object-cover" />
         </div>
-        <ul className="px-4 pb-3 space-y-2">
-          {playlists.map((item, i) => {
-            const isActive = pathname?.startsWith("/home/playlist") && searchParams.get("id") === String(item.id)
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-white">{name}</p>
+          <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/45">{quote}</p>
+          {profileError && <p role="status" className="mt-1 text-xs text-orange-300">{profileError}</p>}
+        </div>
+      </div>
+
+      <div className="hidden min-h-0 flex-1 flex-col lg:flex">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-white/40">Your library</h2>
+          <button
+            type="button"
+            onClick={() => setOpenAdd(true)}
+            aria-label="Create a playlist"
+            className="grid h-9 w-9 place-items-center rounded-lg text-white/55 transition hover:bg-white/[0.07] hover:text-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+          >
+            <Plus size={18} aria-hidden="true" />
+          </button>
+        </div>
+        {activePlaylistsError && <p role="status" className="mb-2 px-2.5 text-xs text-orange-300">{activePlaylistsError}</p>}
+        <ul className="min-h-0 space-y-1 overflow-y-auto">
+          {playlists.map((playlist, index) => {
+            const href = `/home/playlist?id=${encodeURIComponent(String(playlist.id ?? ""))}`
+            const active = pathname.startsWith("/home/playlist")
+
             return (
-              <li key={i} className={`flex items-center justify-start px-3 py-2 rounded-xl transition ${isActive ? "bg-white/20 text-white" : "text-white/90 hover:bg-white/15"}`}>
-                <Link href={`/home/playlist?id=${(item.id)}`} className="flex items-center gap-3 flex-1 truncate">
-                  <div className="relative w-8 h-8 rounded-md overflow-hidden">
-                    <CldImage src={item.cover || '/1.jpeg'} alt={item.title} fill className="object-cover" />
-                  </div>
-                  <span className="truncate text-sm">{item.title}</span>
+              <li key={playlist.id ?? index}>
+                <Link
+                  href={href}
+                  prefetch={false}
+                  className={`flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors ${
+                    active ? "bg-white/[0.08] text-white" : "text-white/55 hover:bg-white/[0.05] hover:text-white"
+                  }`}
+                >
+                  <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.08]">
+                    <Image
+                      src={playlist.coverUrl || playlist.imageUrl || "/1.jpeg"}
+                      alt=""
+                      fill
+                      sizes="36px"
+                      className="object-cover"
+                    />
+                  </span>
+                  <span className="truncate text-sm">{playlist.name || playlist.title || "Untitled playlist"}</span>
                 </Link>
               </li>
             )
           })}
         </ul>
-      </div>
-      <div className="mt-auto">
-        <button onClick={logout} className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#242424] text-white px-2 py-3 cursor-pointer transition-all duration-300 hover:bg-[#343434]">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M16 17l5-5-5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M21 12H9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          Logout
+        {playlists.length === 0 && (
+          <p className="px-2.5 py-3 text-xs leading-5 text-white/40">Your playlists will show up here.</p>
+        )}
+        <button
+          type="button"
+          onClick={() => setOpenAdd(true)}
+          className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-semibold text-white/75 transition hover:border-[#f16b42]/50 hover:text-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+        >
+          <Plus size={17} aria-hidden="true" />
+          Create playlist
         </button>
       </div>
-      <AddPlaylistModal open={openAdd} onOpenChange={setOpenAdd} onCreated={loadPlaylists} />
-    </div>
+
+      <button
+        type="button"
+        onClick={logout}
+        aria-label="Log out"
+        title="Log out"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white/55 transition hover:bg-white/[0.07] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42] lg:mt-auto lg:h-11 lg:w-full lg:justify-start lg:gap-3 lg:px-3.5"
+      >
+        <LogOut size={18} aria-hidden="true" />
+        <span className="hidden text-sm font-medium lg:inline">Log out</span>
+      </button>
+
+      <AddPlaylistModal
+        open={openAdd}
+        onOpenChange={setOpenAdd}
+        onCreated={onPlaylistsChange ?? loadPlaylists}
+      />
+    </aside>
   )
 }

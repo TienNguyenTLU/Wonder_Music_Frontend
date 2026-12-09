@@ -1,22 +1,19 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { CldImage } from "next-cloudinary"
-import { Poppins } from "next/font/google"
-
-const poppins = Poppins({ subsets: ["latin"], weight: ["400", "600", "700"] })
-
-type Track = {
-  src: string
-  title: string
-  artist: string
-  cover: string
-}
+import Image from "next/image"
+import { Pause, Play, SkipBack, SkipForward, Volume2 } from "lucide-react"
+import type { CSSProperties, ChangeEvent } from "react"
+import type { Track } from "../types"
 
 type PlayerProps = {
   queue?: Track[]
   autoPlay?: boolean
-  offsetLeft?: number
+  offsetLeft?: number | "var(--sidebar-width)"
+}
+
+type PlayerStyle = CSSProperties & {
+  "--player-offset": string
 }
 
 export default function Player({ queue, autoPlay = false, offsetLeft = 0 }: PlayerProps) {
@@ -26,137 +23,136 @@ export default function Player({ queue, autoPlay = false, offsetLeft = 0 }: Play
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [volume, setVolume] = useState(0.9)
-  const hasQueue = Array.isArray(queue) && queue.length > 0
-  const track = hasQueue ? queue[index % queue.length] : undefined
+  const [playbackError, setPlaybackError] = useState("")
+  const tracks = queue ?? []
+  const track = tracks.length > 0 ? tracks[index % tracks.length] : undefined
+  const trackSrc = track?.src
+  const playerOffset = typeof offsetLeft === "number" ? `${offsetLeft}px` : offsetLeft
 
   useEffect(() => {
     const audio = audioRef.current
-    if (!audio || !track) return
-    audio.src = track.src
+    if (!audio || !trackSrc) return
+    audio.src = trackSrc
     audio.load()
-    if (autoPlay || playing) {
-      audio.play().catch(() => {})
-      setPlaying(true)
-    } else {
-      setPlaying(false)
-    }
-    setCurrentTime(0)
-  }, [index, track?.src])
+  }, [index, trackSrc])
 
   useEffect(() => {
-    if (autoPlay) setPlaying(true)
-  }, [autoPlay])
-
-  useEffect(() => {
+    if (!autoPlay || !trackSrc) return
     const audio = audioRef.current
     if (!audio) return
-    audio.volume = volume
+    void audio.play().catch((error: unknown) => {
+      console.error("Audio playback could not start.", error)
+    })
+  }, [autoPlay, trackSrc])
+
+  useEffect(() => {
+    const audio = audioRef.current
+    if (audio) audio.volume = volume
   }, [volume])
 
   function togglePlay() {
     const audio = audioRef.current
     if (!audio) return
-    if (playing) {
-      audio.pause()
-      setPlaying(false)
+    if (audio.paused) {
+      void audio.play()
+        .then(() => setPlaybackError(""))
+        .catch(() => setPlaybackError("Playback could not start. Check the track and try again."))
     } else {
-      audio.play().catch(() => {})
-      setPlaying(true)
+      audio.pause()
     }
   }
 
   function nextTrack() {
-    if (!hasQueue) return
-    setIndex((i) => (i + 1) % (queue as Track[]).length)
+    if (tracks.length === 0) return
+    setIndex((current) => (current + 1) % tracks.length)
   }
 
-  function prevTrack() {
-    if (!hasQueue) return
-    setIndex((i) => (i - 1 + (queue as Track[]).length) % (queue as Track[]).length)
+  function previousTrack() {
+    if (tracks.length === 0) return
+    setIndex((current) => (current - 1 + tracks.length) % tracks.length)
   }
 
-  function onTimeUpdate() {
+  function seek(event: ChangeEvent<HTMLInputElement>) {
     const audio = audioRef.current
     if (!audio) return
-    setCurrentTime(audio.currentTime)
+    const time = Number(event.target.value)
+    audio.currentTime = time
+    setCurrentTime(time)
   }
 
-  function onLoaded() {
-    const audio = audioRef.current
-    if (!audio) return
-    setDuration(audio.duration || 0)
+  function changeVolume(event: ChangeEvent<HTMLInputElement>) {
+    setVolume(Number(event.target.value))
   }
 
-  function onEnded() {
-    nextTrack()
+  function formatTime(seconds: number) {
+    if (!Number.isFinite(seconds)) return "0:00"
+    const minutes = Math.floor(seconds / 60)
+    const remainder = Math.floor(seconds % 60)
+    return `${minutes}:${remainder.toString().padStart(2, "0")}`
   }
 
-  function seek(e: React.ChangeEvent<HTMLInputElement>) {
-    const audio = audioRef.current
-    if (!audio) return
-    const t = Number(e.target.value)
-    audio.currentTime = t
-    setCurrentTime(t)
-  }
-
-  function changeVolume(e: React.ChangeEvent<HTMLInputElement>) {
-    setVolume(Number(e.target.value))
-  }
-
-  const timeFmt = (s: number) => {
-    if (!isFinite(s)) return "0:00"
-    const m = Math.floor(s / 60)
-    const sec = Math.floor(s % 60)
-    return `${m}:${sec.toString().padStart(2, "0")}`
-  }
-
-  if (!hasQueue || !track) return null
+  if (!track) return null
 
   return (
-    <div className={`${poppins.className} fixed bottom-0 right-0 z-50`} style={{ left: offsetLeft }}>
-      <div className="w-full px-6 pb-4">
-        <div className="rounded-3xl bg-white/10 backdrop-blur-md border border-white/10 px-4 py-3 shadow">
-          <div className="flex items-center gap-4">
-            <div className="relative w-12 h-12 rounded-lg overflow-hidden">
-              <CldImage src={track.cover} alt={track.title} fill className="object-cover" />
+    <div
+      className="fixed inset-x-0 bottom-0 z-50 lg:left-[var(--player-offset)]"
+      style={{ "--player-offset": playerOffset } as PlayerStyle}
+    >
+      <div className="px-2 pb-2 sm:px-5 sm:pb-4">
+        <div className="rounded-2xl border border-white/[0.1] bg-[#17110e]/95 px-3 py-3 shadow-[0_12px_60px_rgba(0,0,0,0.55)] backdrop-blur-2xl sm:px-5">
+          <div className="flex items-center gap-3 sm:gap-5">
+            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white/[0.08] sm:h-12 sm:w-12">
+              <Image src={track.cover || "/1.jpeg"} alt="" fill sizes="48px" className="object-cover" />
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-white/90 font-semibold truncate">{track.title}</div>
-              <div className="text-white/70 text-xs truncate">{track.artist}</div>
+            <div className="min-w-0 flex-1 sm:max-w-[220px]">
+              <p className="truncate text-sm font-semibold text-white">{track.title}</p>
+              <p className="mt-1 truncate text-xs text-white/50">{track.artist}</p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button onClick={prevTrack} aria-label="Previous" className="rounded-full bg-white text-black p-2 shadow hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black/20">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M11 19V5l-7 7 7 7zM20 19V5l-7 7 7 7z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:ml-0 sm:gap-2">
+              <button
+                type="button"
+                onClick={previousTrack}
+                aria-label="Previous track"
+                className="grid h-10 w-10 place-items-center rounded-full text-white/70 transition hover:bg-white/[0.08] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+              >
+                <SkipBack size={18} fill="currentColor" aria-hidden="true" />
               </button>
-              <button onClick={togglePlay} aria-label={playing ? "Pause" : "Play"} className="rounded-full bg-[#e9632c] text-white p-2 shadow hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-[#e9632c]/40">
-                {playing ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M10 19H7V5h3v14zm7 0h-3V5h3v14z" fill="currentColor"/></svg>
-                ) : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M8 5v14l11-7-11-7z" fill="currentColor"/></svg>
-                )}
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label={playing ? "Pause" : "Play"}
+                className="grid h-11 w-11 place-items-center rounded-full bg-[#f16b42] text-[#190d08] transition hover:scale-[1.04] hover:bg-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                {playing ? <Pause size={18} fill="currentColor" aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" />}
               </button>
-              <button onClick={nextTrack} aria-label="Next" className="rounded-full bg-white text-black p-2 shadow hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black/20">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M13 5v14l7-7-7-7zM4 5v14l7-7-7-7z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              <button
+                type="button"
+                onClick={nextTrack}
+                aria-label="Next track"
+                className="grid h-10 w-10 place-items-center rounded-full text-white/70 transition hover:bg-white/[0.08] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+              >
+                <SkipForward size={18} fill="currentColor" aria-hidden="true" />
               </button>
             </div>
-          </div>
 
-          <div className="mt-3 flex items-center gap-3">
-            <div className="text-white/70 text-xs w-10 text-right">{timeFmt(currentTime)}</div>
-            <input
-              type="range"
-              min={0}
-              max={Math.max(duration, 0) || 0}
-              step={1}
-              value={Math.min(currentTime, duration || 0)}
-              onChange={seek}
-              className="flex-1 h-2 rounded-full appearance-none bg-white/20 accent-[#e9632c]"
-            />
-            <div className="text-white/70 text-xs w-10">{timeFmt(duration)}</div>
+            <div className="hidden min-w-0 flex-1 items-center gap-3 sm:flex">
+              <span className="w-9 text-right text-[11px] tabular-nums text-white/45">{formatTime(currentTime)}</span>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(duration, 1)}
+                step={1}
+                value={Math.min(currentTime, duration || 0)}
+                onChange={seek}
+                aria-label="Seek through track"
+                className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[#f16b42]"
+              />
+              <span className="w-9 text-[11px] tabular-nums text-white/45">{formatTime(duration)}</span>
+            </div>
 
-            <div className="flex items-center gap-2 ml-2">
-              <svg width="18" height="18" viewBox="0 0 24 24" className="text-white/80" fill="none"><path d="M5 9v6h4l5 5V4l-5 5H5z" fill="currentColor"/></svg>
+            <div className="hidden items-center gap-2 lg:flex">
+              <Volume2 size={17} className="text-white/55" aria-hidden="true" />
               <input
                 type="range"
                 min={0}
@@ -164,16 +160,45 @@ export default function Player({ queue, autoPlay = false, offsetLeft = 0 }: Play
                 step={0.01}
                 value={volume}
                 onChange={changeVolume}
-                className="w-24 h-2 rounded-full appearance-none bg-white/20 accent-[#e9632c]"
+                aria-label="Volume"
+                className="w-20 cursor-pointer accent-[#f16b42]"
               />
             </div>
           </div>
 
+          <div className="mt-2 flex items-center gap-2 sm:hidden">
+            <span className="w-8 text-right text-[10px] tabular-nums text-white/45">{formatTime(currentTime)}</span>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(duration, 1)}
+              step={1}
+              value={Math.min(currentTime, duration || 0)}
+              onChange={seek}
+              aria-label="Seek through track"
+              className="h-1 min-w-0 flex-1 cursor-pointer accent-[#f16b42]"
+            />
+            <span className="w-8 text-[10px] tabular-nums text-white/45">{formatTime(duration)}</span>
+          </div>
+
+          {playbackError && <p role="status" className="mt-2 text-xs text-rose-300">{playbackError}</p>}
+
           <audio
             ref={audioRef}
-            onTimeUpdate={onTimeUpdate}
-            onLoadedMetadata={onLoaded}
-            onEnded={onEnded}
+            onTimeUpdate={() => {
+              if (audioRef.current) setCurrentTime(audioRef.current.currentTime)
+            }}
+            onLoadedMetadata={() => {
+              if (audioRef.current) setDuration(audioRef.current.duration || 0)
+            }}
+            onLoadStart={() => {
+              setCurrentTime(0)
+              setDuration(0)
+            }}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onEnded={nextTrack}
+            onError={() => setPlaybackError("This track could not be loaded. Try another one.")}
             preload="metadata"
           />
         </div>

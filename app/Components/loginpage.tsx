@@ -1,11 +1,17 @@
+"use client";
+
 import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import axiosClient from "../axios/axios";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { authApi } from "../axios/axios";
+import { getErrorMessage } from "../lib/errors";
+import AuthShell from "./AuthShell";
+
 const loginSchema = z.object({
 	username: z.string().min(1, "Username is required"),
 	password: z.string().min(6, "Password must be at least 6 characters"),
@@ -17,82 +23,131 @@ type LoginForm = z.infer<typeof loginSchema>;
 export default function LoginPage() {
 	const router = useRouter();
 	const [serverError, setServerError] = useState("");
-    const {
+	const [showPassword, setShowPassword] = useState(false);
+
+	const {
 		register,
 		handleSubmit,
 		formState: { errors, isSubmitting },
 	} = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
+
 	async function onSubmit(values: LoginForm) {
 		try {
-			const data = await axiosClient.post("/auth/login", { username: values.username, password: values.password });
-			const token = (data as any)?.accessToken || (data as any)?.token;
+			const data = await authApi.login(values.username, values.password);
+			const token = data?.accessToken || data?.token;
 			if (token) localStorage.setItem("accessToken", token);
 			setServerError("");
+			toast.success("Signed in");
 			router.push("/home");
-			toast.success("Login successful!");
-		} catch (err: any) {
-			setServerError(err?.response?.data?.message || "Login failed");
+		} catch (err: unknown) {
+			setServerError(getErrorMessage(err, "Invalid username or password"));
 		}
 	}
 
-	return (
-		<div style={{ backgroundImage: "url(/wallpaper.jpg)" }} className="min-h-screen flex items-center justify-center bg-no-repeat bg-cover bg-center transition-cubic-bezier(0.4, 0, 0.2, 1) duration-300 ease-in-out">
-			<div className="max-w-4xl w-full grid grid-cols-1 md:grid-cols-2 shadow-lg rounded-lg overflow-hidden">
-				<div className="hidden md:block relative">
-					<Image src="/banner.jpg" alt="Banner" fill className="object-cover object-top" priority />
-				</div>
-				{/* Form block */}
-				<div className="bg-[#f4fbf8] p-8 md:p-12">
-					<h2 className="text-2xl font-semibold text-[#e9632c]">Sign in to your account</h2>
-					<p className="mt-2 text-sm text-black">Enter your credentials below.</p>
-					{serverError && <p className="mt-3 text-sm text-red-600">{serverError}</p>}
-					<form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
-						<div>
-							<label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Username</label>
-							<input
-								{...register("username")}
-								className={`mt-1 block w-full px-3 py-2 bg-[#daede9] border border-[#cbd1d0] rounded-md shadow-sm placeholder:text-slate-400 text-slate-100 transition-all duration-200 ease-in-out focus:border-[#2a2a2a] focus:ring-1 focus:ring-[#e9632c] ${errors.username ? "ring-1 ring-rose-500" : ""}`}
-								placeholder="your_username"
-								type="text"
-								autoComplete="username"
-							/>
-							{errors.username && <p className="text-rose-500 text-sm mt-1">{errors.username.message}</p>}
-						</div>
-						<div>
-							<label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Password</label>
-							<input
-								{...register("password")}
-								className={`mt-1 block w-full px-3 py-2 bg-[#daede9] border border-[#cbd1d0] rounded-md shadow-sm placeholder:text-slate-400 text-slate-100 transition-all duration-200 ease-in-out focus:border-[#2a2a2a] focus:ring-1 focus:ring-[#e9632c] ${errors.password ? "ring-1 ring-rose-500" : ""}`}
-								placeholder="Your password"
-								type="password"
-								autoComplete="current-password"
-							/>
-							{errors.password && <p className="text-rose-500 text-sm mt-1">{errors.password.message}</p>}
-						</div>
-						<div className="flex items-center justify-between">
-							<label className="inline-flex items-center text-sm text-slate-700 dark:text-slate-200">
-								<input type="checkbox" {...register("remember")} className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-								<span className="ml-2">Remember me</span>
-							</label>
+	const inputBase =
+		"block w-full h-11 rounded-xl bg-[#1c1c1f] border px-3.5 text-sm text-[#ededed] placeholder:text-zinc-500 transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2 focus:ring-[#e9632c]/40 focus:border-[#e9632c]";
 
-							<a href="#" className="text-sm text-indigo-600 hover:underline">Forgot password?</a>
-						</div>
-						<div>
-							<button
-							type="submit"
-							disabled={isSubmitting}
-							className="w-full inline-flex items-center justify-center rounded-md bg-[#e9632c] text-white px-4 py-2 font-medium shadow hover:opacity-95 transition-all duration-300 ease-in-out disabled:opacity-70 disabled:cursor-not-allowed"
-						>
-							{isSubmitting ? "Signing in..." : "Sign in"}
-						</button>
-						</div>
-					</form>
-					<p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-300">
-						New to Wonder Music? <a href="/signup" className="text-indigo-600 hover:underline">Create an account</a>
-					</p>
+	return (
+		<AuthShell
+			title="Sign in"
+			subtitle="Enter your account credentials to continue listening"
+			serverError={serverError}
+			footer={
+				<p>
+					New to Wonder Music?{" "}
+					<Link
+						href="/signup"
+						className="font-medium text-[#e9632c] hover:text-[#f07b4b] transition-colors focus-visible:outline-none focus-visible:underline"
+					>
+						Create an account
+					</Link>
+				</p>
+			}
+		>
+			<form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+				<div>
+					<label htmlFor="login-username" className="block text-sm font-medium text-zinc-300 mb-1.5">
+						Username
+					</label>
+					<input
+						id="login-username"
+						{...register("username")}
+						aria-invalid={!!errors.username}
+						className={`${inputBase} ${errors.username ? "border-rose-500/70" : "border-white/10"}`}
+						placeholder="your_username"
+						type="text"
+						autoComplete="username"
+					/>
+					{errors.username && (
+						<p className="mt-1.5 text-xs text-rose-400" role="alert">
+							{errors.username.message}
+						</p>
+					)}
 				</div>
-			</div>
-		</div>
+
+				<div>
+					<div className="flex items-center justify-between mb-1.5">
+						<label htmlFor="login-password" className="block text-sm font-medium text-zinc-300">
+							Password
+						</label>
+						<Link
+							href="#"
+							className="text-xs text-zinc-400 hover:text-[#ededed] transition-colors"
+						>
+							Forgot password?
+						</Link>
+					</div>
+					<div className="relative">
+						<input
+							id="login-password"
+							{...register("password")}
+							aria-invalid={!!errors.password}
+							className={`${inputBase} pr-10 ${errors.password ? "border-rose-500/70" : "border-white/10"}`}
+							placeholder="Enter your password"
+							type={showPassword ? "text" : "password"}
+							autoComplete="current-password"
+						/>
+						<button
+							type="button"
+							onClick={() => setShowPassword((prev) => !prev)}
+							aria-label={showPassword ? "Hide password" : "Show password"}
+							className="absolute inset-y-0 right-0 flex items-center px-3 text-zinc-400 hover:text-[#ededed] transition-colors focus-visible:outline-none focus-visible:text-[#e9632c]"
+						>
+							{showPassword ? (
+								<EyeOff className="h-4 w-4" aria-hidden="true" />
+							) : (
+								<Eye className="h-4 w-4" aria-hidden="true" />
+							)}
+						</button>
+					</div>
+					{errors.password && (
+						<p className="mt-1.5 text-xs text-rose-400" role="alert">
+							{errors.password.message}
+						</p>
+					)}
+				</div>
+
+				<div className="flex items-center pt-1">
+					<input
+						id="login-remember"
+						type="checkbox"
+						{...register("remember")}
+						className="h-4 w-4 rounded border-white/20 bg-[#1c1c1f] accent-[#e9632c] focus:ring-2 focus:ring-[#e9632c]/40"
+					/>
+					<label htmlFor="login-remember" className="ml-2.5 text-sm text-zinc-300 select-none">
+						Keep me signed in
+					</label>
+				</div>
+
+				<button
+					type="submit"
+					disabled={isSubmitting}
+					className="mt-2 w-full h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[#e9632c] text-white text-sm font-medium hover:bg-[#d65722] active:scale-[0.99] transition-[background-color,transform,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e9632c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141416] disabled:opacity-60 disabled:cursor-not-allowed"
+				>
+					{isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+					{isSubmitting ? "Signing in..." : "Sign in"}
+				</button>
+			</form>
+		</AuthShell>
 	);
 }
-

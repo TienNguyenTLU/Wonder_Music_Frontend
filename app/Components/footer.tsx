@@ -1,50 +1,28 @@
 import Link from 'next/link'
-import { Poppins } from 'next/font/google'
-
-const poppins = Poppins({ subsets: ['latin'], weight: ['400', '600', '700'] })
-
 export default function Footer() {
   return (
-    <footer className={`${poppins.className} w-full bg-black/10 text-white/80 text-sm py-8`}>
-      <div className="mx-auto max-w-6xl px-6 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="text-white text-lg font-semibold">Wonder Music</div>
-          <div className="text-white/80">Wonder Music Inc., 123 Music Ave, Wonderland, USA</div>
+    <footer className="border-t border-white/8 text-sm text-white/55">
+      <div className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8 lg:px-12">
+        <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
+          <div>
+            <div className="text-base font-semibold text-white">Wonder Music</div>
+            <div className="mt-2">123 Music Avenue, Wonderland, USA</div>
+          </div>
+          <nav className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3" aria-label="Footer navigation">
+            <Link href="#" className="transition-colors hover:text-white">Directory</Link>
+            <Link href="#" className="transition-colors hover:text-white">About</Link>
+            <Link href="#" className="transition-colors hover:text-white">Artist resources</Link>
+            <Link href="#" className="transition-colors hover:text-white">Newsroom</Link>
+            <Link href="#" className="transition-colors hover:text-white">Jobs</Link>
+            <Link href="#" className="transition-colors hover:text-white">Developers</Link>
+            <Link href="#" className="transition-colors hover:text-white">Help</Link>
+            <Link href="#" className="transition-colors hover:text-white">Legal</Link>
+            <Link href="#" className="transition-colors hover:text-white">Privacy</Link>
+          </nav>
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Link href="#" className="hover:text-white">Directory</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">About us</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Artist Resources</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Newsroom</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Jobs</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Developers</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Help</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Legal</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Privacy</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Cookie Policy</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Cookie Manager</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Imprint</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Charts</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Transparency Reports</Link>
-          <span>·</span>
-          <Link href="#" className="hover:text-white">Transparency Reports</Link>
-        </div>
-        <div className="flex items-center justify-between">
-          <div>© 2025 Wonder Music. All rights reserved.</div>
-          <div className="text-white">Language: English (US)</div>
+        <div className="mt-10 flex flex-col gap-3 border-t border-white/8 pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>© 2026 Wonder Music</div>
+          <div>English (US)</div>
         </div>
       </div>
     </footer>

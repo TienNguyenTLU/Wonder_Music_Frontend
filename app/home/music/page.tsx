@@ -1,47 +1,25 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import axiosClient from "../../axios/axios"
+import Image from "next/image"
+import { http } from "../../axios/axios"
 import Sidebar from "../../Components/sidebar"
 import Player from "../../Components/player"
 import Protector from "../../Components/Protector"
-import { CldImage } from "next-cloudinary"
 import Link from "next/link"
 import { Play } from "lucide-react"
+import type { Song, Track } from "../../types"
 
-export default function MusicDashboard() {
-  const [songs, setSongs] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
+type SectionProps = {
+  title: string
+  items: Song[]
+  link: string
+  loading: boolean
+  onPlay: (song: Song) => void
+}
 
-  // Player state for quick play
-  const [queue, setQueue] = useState<any[]>([])
-  const [autoPlay, setAutoPlay] = useState(false)
-  const [playKey, setPlayKey] = useState("")
-
-  useEffect(() => {
-    axiosClient.get("/api/songs").then((res: any) => {
-        const list = Array.isArray(res) ? res : (res?.data || [])
-        setSongs(list)
-    }).catch(() => {}).finally(() => setLoading(false))
-  }, [])
-
-  function play(song: any) {
-    setQueue([{
-        src: song.fileUrl,
-        title: song.title || song.songName,
-        artist: song.artistName || song.artist?.name || "Unknown",
-        cover: song.coverUrl || song.songCoverUrl || "/1.jpeg"
-    }])
-    setAutoPlay(true)
-    setPlayKey(Math.random().toString())
-  }
-
-  const featured = songs.slice(0, 6) // Mock featured
-  const newest = [...songs].sort((a, b) => 
-    new Date(b.createdAt || b.songCreatedAt).getTime() - new Date(a.createdAt || a.songCreatedAt).getTime()
-  ).slice(0, 6)
-
-  const Section = ({ title, items, link }: { title: string, items: any[], link: string }) => (
+function Section({ title, items, link, loading, onPlay }: SectionProps) {
+  return (
     <div className="mb-12">
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-2xl font-bold text-white">{title}</h2>
@@ -49,21 +27,22 @@ export default function MusicDashboard() {
           View More
         </Link>
       </div>
-      
+
       {items.length === 0 && !loading && <div className="text-white/50">No songs found.</div>}
-      
+
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
         {items.map((song, i) => (
-          <div 
-            key={song.id || i}
+          <div
+            key={song.id ?? i}
             className="group bg-[#181818] hover:bg-[#282828] p-4 rounded-lg transition duration-300 cursor-pointer flex flex-col"
-            onClick={() => play(song)}
+            onClick={() => onPlay(song)}
           >
             <div className="relative w-full aspect-square rounded-md overflow-hidden mb-4 shadow-lg">
-              <CldImage 
-                src={song.coverUrl || song.songCoverUrl || "/1.jpeg"} 
-                alt={song.title || "Song"} 
-                fill 
+              <Image
+                src={song.coverUrl || song.songCoverUrl || "/1.jpeg"}
+                alt={song.title || song.songName || "Song"}
+                fill
+                sizes="(max-width: 768px) 50vw, 16vw"
                 className="object-cover"
               />
               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center translate-y-2 group-hover:translate-y-0">
@@ -85,6 +64,45 @@ export default function MusicDashboard() {
       </div>
     </div>
   )
+}
+
+export default function MusicDashboard() {
+  const [songs, setSongs] = useState<Song[]>([])
+  const [loading, setLoading] = useState(true)
+
+  // Player state for quick play
+  const [queue, setQueue] = useState<Track[]>([])
+  const [autoPlay, setAutoPlay] = useState(false)
+  const [playToken, setPlayToken] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    http.get<Song[]>("/api/songs")
+      .then((res) => {
+        if (!cancelled) setSongs(Array.isArray(res) ? res : [])
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [])
+
+  function play(song: Song) {
+    setQueue([{
+      src: song.fileUrl || "",
+      title: song.title || song.songName || "Untitled",
+      artist: song.artistName || song.artist?.name || "Unknown",
+      cover: song.coverUrl || song.songCoverUrl || "/1.jpeg"
+    }])
+    setAutoPlay(true)
+    setPlayToken((t) => t + 1)
+  }
+
+  const featured = songs.slice(0, 6)
+  const newest = [...songs].sort((a, b) =>
+    new Date(b.createdAt || b.songCreatedAt || 0).getTime() - new Date(a.createdAt || a.songCreatedAt || 0).getTime()
+  ).slice(0, 6)
 
   return (
     <Protector>
@@ -92,15 +110,15 @@ export default function MusicDashboard() {
         <div className="fixed top-0 left-0 h-full w-[280px]">
           <Sidebar />
         </div>
-        
+
         <div className="p-8 pt-10">
           <h1 className="text-4xl font-bold mb-10">Music Library</h1>
-          
-          <Section title="Featured Tracks" items={featured} link="/home/music/featured" />
-          <Section title="Newest Tracks" items={newest} link="/home/music/newest" />
+
+          <Section title="Featured Tracks" items={featured} link="/home/music/featured" loading={loading} onPlay={play} />
+          <Section title="Newest Tracks" items={newest} link="/home/music/newest" loading={loading} onPlay={play} />
         </div>
 
-        <Player key={playKey} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
+        <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
       </div>
     </Protector>
   )
