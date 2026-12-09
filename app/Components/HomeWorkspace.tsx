@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { http, userApi } from "../axios/axios"
+import { hasAdminRole } from "../lib/auth"
 import { getErrorMessage } from "../lib/errors"
 import type { Playlist, UserProfile } from "../types"
 import Homepage from "./homepage"
@@ -63,6 +64,7 @@ export default function HomeWorkspace() {
       <Sidebar
         displayName={profile.displayname || "Wonder User"}
         avatarUrl={profile.avatarUrl || "/a1.jpeg"}
+        isAdmin={hasAdminRole(profile.roles)}
         profileError={profileError}
         playlists={playlists}
         playlistsError={playlistsError}

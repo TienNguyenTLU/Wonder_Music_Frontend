@@ -8,7 +8,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { authApi } from "../axios/axios";
+import { authApi, userApi } from "../axios/axios";
+import { hasAdminRole } from "../lib/auth";
 import { getErrorMessage } from "../lib/errors";
 import AuthShell from "./AuthShell";
 
@@ -35,10 +36,24 @@ export default function LoginPage() {
 		try {
 			const data = await authApi.login(values.username, values.password);
 			const token = data?.accessToken || data?.token;
-			if (token) localStorage.setItem("accessToken", token);
-			setServerError("");
-			toast.success("Signed in");
-			router.push("/home");
+			if (!token) throw new Error("The server did not return an access token");
+			localStorage.setItem("accessToken", token);
+
+			try {
+				const profile = await userApi.me();
+				if (!Array.isArray(profile.roles)) {
+					localStorage.removeItem("accessToken");
+					setServerError("The backend did not return account roles. Restart the backend and try again.");
+					return;
+				}
+
+				setServerError("");
+				toast.success("Signed in");
+				router.replace(hasAdminRole(profile.roles) ? "/admin" : "/home");
+			} catch (error: unknown) {
+				localStorage.removeItem("accessToken");
+				setServerError(getErrorMessage(error, "Could not verify your account role. Restart the backend and try again."));
+			}
 		} catch (err: unknown) {
 			setServerError(getErrorMessage(err, "Invalid username or password"));
 		}

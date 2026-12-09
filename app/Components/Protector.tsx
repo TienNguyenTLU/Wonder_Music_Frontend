@@ -19,8 +19,8 @@ function getSnapshot(): string | null {
   return typeof window === "undefined" ? null : localStorage.getItem("accessToken");
 }
 
-function getServerSnapshot(): string | null {
-  return null;
+function getServerSnapshot(): string | undefined {
+  return undefined;
 }
 
 export default function Protector({ children, redirectTo = "/login" }: Props) {
@@ -28,10 +28,10 @@ export default function Protector({ children, redirectTo = "/login" }: Props) {
   const token = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {
-    if (!token) router.replace(redirectTo);
+    if (token !== undefined && !token) router.replace(redirectTo);
   }, [token, router, redirectTo]);
 
-  if (!token) {
+  if (token === undefined || !token) {
     return (
       <div className="flex items-center justify-center h-screen">
         <p>Checking authentication...</p>

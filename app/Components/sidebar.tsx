@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation"
 import {
   Disc3,
   Home,
+  LayoutDashboard,
   LogOut,
   Mic2,
   Music2,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react"
 import AddPlaylistModal from "./AddPlaylistModal"
 import { http, userApi } from "../axios/axios"
+import { hasAdminRole } from "../lib/auth"
 import type { Playlist } from "../types"
 
 type SidebarProps = {
@@ -24,6 +26,8 @@ type SidebarProps = {
   playlists?: Playlist[]
   playlistsError?: string
   onPlaylistsChange?: () => void
+  isAdmin?: boolean
+  adminMode?: boolean
 }
 
 const navigation = [
@@ -32,6 +36,8 @@ const navigation = [
   { href: "/home/artists", label: "Artists", icon: Mic2 },
   { href: "/home/upload", label: "Upload", icon: UploadCloud },
 ]
+
+const adminNavigation = { href: "/admin", label: "Admin", icon: LayoutDashboard }
 
 const quotes = [
   "Music speaks what cannot be expressed.",
@@ -48,18 +54,25 @@ export default function Sidebar({
   playlists: sharedPlaylists,
   playlistsError = "",
   onPlaylistsChange,
+  isAdmin,
+  adminMode = false,
 }: SidebarProps) {
   const [fallbackName, setFallbackName] = useState("Wonder User")
   const [fallbackAvatar, setFallbackAvatar] = useState("/a1.jpeg")
   const [openAdd, setOpenAdd] = useState(false)
   const [fallbackPlaylists, setFallbackPlaylists] = useState<Playlist[]>([])
   const [fallbackPlaylistsError, setFallbackPlaylistsError] = useState("")
+  const [fallbackIsAdmin, setFallbackIsAdmin] = useState(false)
   const pathname = usePathname()
   const router = useRouter()
   const quote = quotes[pathname.length % quotes.length]
   const name = displayName ?? fallbackName
   const avatar = avatarUrl ?? fallbackAvatar
   const playlists = sharedPlaylists ?? fallbackPlaylists
+  const showAdminNavigation = isAdmin ?? fallbackIsAdmin
+  const visibleNavigation = showAdminNavigation
+    ? [...navigation, adminNavigation]
+    : navigation
   const activePlaylistsError = sharedPlaylists === undefined ? fallbackPlaylistsError : playlistsError
 
   const loadPlaylists = useCallback(() => {
@@ -77,14 +90,15 @@ export default function Sidebar({
       .then((data) => {
         if (data?.displayname) setFallbackName(data.displayname)
         if (data?.avatarUrl) setFallbackAvatar(data.avatarUrl)
+        setFallbackIsAdmin(hasAdminRole(data?.roles))
       })
       .catch(() => {})
   }, [displayName, avatarUrl])
 
   useEffect(() => {
-    if (sharedPlaylists !== undefined) return
+    if (adminMode || sharedPlaylists !== undefined) return
     loadPlaylists()
-  }, [loadPlaylists, sharedPlaylists])
+  }, [adminMode, loadPlaylists, sharedPlaylists])
 
   function logout() {
     localStorage.removeItem("accessToken")
@@ -103,7 +117,7 @@ export default function Sidebar({
       </Link>
 
       <nav className="flex items-center gap-0.5 sm:gap-1 lg:flex-col lg:items-stretch lg:gap-1" aria-label="Main navigation">
-        {navigation.map(({ href, label, icon: Icon }) => {
+        {visibleNavigation.map(({ href, label, icon: Icon }) => {
           const active = href === "/home"
             ? pathname === href
             : pathname === href || pathname.startsWith(`${href}/`)
@@ -140,60 +154,84 @@ export default function Sidebar({
         </div>
       </div>
 
-      <div className="hidden min-h-0 flex-1 flex-col lg:flex">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-white/40">Your library</h2>
+      {adminMode ? (
+        <div className="hidden min-h-0 flex-1 flex-col gap-2 lg:flex">
+          <h2 className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-white/40">Admin tools</h2>
+          <Link
+            href="/admin#recent-music"
+            className="rounded-xl px-3 py-2.5 text-sm text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+          >
+            Recent music
+          </Link>
+          <Link
+            href="/admin#artist-management"
+            className="rounded-xl px-3 py-2.5 text-sm text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+          >
+            Add an artist
+          </Link>
+          <Link
+            href="/home/artists"
+            className="rounded-xl px-3 py-2.5 text-sm text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+          >
+            Browse artists
+          </Link>
+        </div>
+      ) : (
+        <div className="hidden min-h-0 flex-1 flex-col lg:flex">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-white/40">Your library</h2>
+            <button
+              type="button"
+              onClick={() => setOpenAdd(true)}
+              aria-label="Create a playlist"
+              className="grid h-9 w-9 place-items-center rounded-lg text-white/55 transition hover:bg-white/[0.07] hover:text-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+            >
+              <Plus size={18} aria-hidden="true" />
+            </button>
+          </div>
+          {activePlaylistsError && <p role="status" className="mb-2 px-2.5 text-xs text-orange-300">{activePlaylistsError}</p>}
+          <ul className="min-h-0 space-y-1 overflow-y-auto">
+            {playlists.map((playlist, index) => {
+              const href = `/home/playlist?id=${encodeURIComponent(String(playlist.id ?? ""))}`
+              const active = pathname.startsWith("/home/playlist")
+
+              return (
+                <li key={playlist.id ?? index}>
+                  <Link
+                    href={href}
+                    prefetch={false}
+                    className={`flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors ${
+                      active ? "bg-white/[0.08] text-white" : "text-white/55 hover:bg-white/[0.05] hover:text-white"
+                    }`}
+                  >
+                    <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.08]">
+                      <Image
+                        src={playlist.coverUrl || playlist.imageUrl || "/1.jpeg"}
+                        alt=""
+                        fill
+                        sizes="36px"
+                        className="object-cover"
+                      />
+                    </span>
+                    <span className="truncate text-sm">{playlist.name || playlist.title || "Untitled playlist"}</span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+          {playlists.length === 0 && (
+            <p className="px-2.5 py-3 text-xs leading-5 text-white/40">Your playlists will show up here.</p>
+          )}
           <button
             type="button"
             onClick={() => setOpenAdd(true)}
-            aria-label="Create a playlist"
-            className="grid h-9 w-9 place-items-center rounded-lg text-white/55 transition hover:bg-white/[0.07] hover:text-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+            className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-semibold text-white/75 transition hover:border-[#f16b42]/50 hover:text-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
           >
-            <Plus size={18} aria-hidden="true" />
+            <Plus size={17} aria-hidden="true" />
+            Create playlist
           </button>
         </div>
-        {activePlaylistsError && <p role="status" className="mb-2 px-2.5 text-xs text-orange-300">{activePlaylistsError}</p>}
-        <ul className="min-h-0 space-y-1 overflow-y-auto">
-          {playlists.map((playlist, index) => {
-            const href = `/home/playlist?id=${encodeURIComponent(String(playlist.id ?? ""))}`
-            const active = pathname.startsWith("/home/playlist")
-
-            return (
-              <li key={playlist.id ?? index}>
-                <Link
-                  href={href}
-                  prefetch={false}
-                  className={`flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors ${
-                    active ? "bg-white/[0.08] text-white" : "text-white/55 hover:bg-white/[0.05] hover:text-white"
-                  }`}
-                >
-                  <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/[0.08]">
-                    <Image
-                      src={playlist.coverUrl || playlist.imageUrl || "/1.jpeg"}
-                      alt=""
-                      fill
-                      sizes="36px"
-                      className="object-cover"
-                    />
-                  </span>
-                  <span className="truncate text-sm">{playlist.name || playlist.title || "Untitled playlist"}</span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-        {playlists.length === 0 && (
-          <p className="px-2.5 py-3 text-xs leading-5 text-white/40">Your playlists will show up here.</p>
-        )}
-        <button
-          type="button"
-          onClick={() => setOpenAdd(true)}
-          className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-semibold text-white/75 transition hover:border-[#f16b42]/50 hover:text-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
-        >
-          <Plus size={17} aria-hidden="true" />
-          Create playlist
-        </button>
-      </div>
+      )}
 
       <button
         type="button"
@@ -206,11 +244,13 @@ export default function Sidebar({
         <span className="hidden text-sm font-medium lg:inline">Log out</span>
       </button>
 
-      <AddPlaylistModal
-        open={openAdd}
-        onOpenChange={setOpenAdd}
-        onCreated={onPlaylistsChange ?? loadPlaylists}
-      />
+      {!adminMode && (
+        <AddPlaylistModal
+          open={openAdd}
+          onOpenChange={setOpenAdd}
+          onCreated={onPlaylistsChange ?? loadPlaylists}
+        />
+      )}
     </aside>
   )
 }

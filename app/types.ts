@@ -89,6 +89,7 @@ export type UserProfile = {
   email?: string
   displayname?: string
   avatarUrl?: string | null
+  roles?: string[]
 }
 
 export type Track = {
