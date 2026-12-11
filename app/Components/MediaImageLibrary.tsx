@@ -12,7 +12,7 @@ type Props = {
   onSelect?: (url: string) => void
 }
 
-const pageSize = 24
+const pageSize = 10
 
 export default function MediaImageLibrary({ mode, value, onSelect }: Props) {
   const [images, setImages] = useState<AdminMediaImage[]>([])
@@ -146,20 +146,22 @@ export default function MediaImageLibrary({ mode, value, onSelect }: Props) {
       <div>
         <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-900">Saved images</h3><span className="text-xs text-slate-500">Cloudinary · MusicApp/Admin/Media/Images</span></div>
         {loading ? <p className="py-10 text-center text-sm text-slate-500">Loading image library…</p> : images.length ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             {images.map((image) => {
               const content = <>
-                <span className="relative block aspect-[4/3] overflow-hidden bg-slate-100">
-                  <Image src={image.url} alt={image.originalFilename || "Uploaded image"} fill unoptimized sizes="(max-width: 640px) 50vw, 25vw" className="object-cover" />
-                  {value === image.url && <span className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-emerald-600 text-white"><Check className="h-4 w-4" aria-hidden="true" /></span>}
+                <span className="relative block h-14 w-20 shrink-0 overflow-hidden rounded-md bg-slate-100">
+                  <Image src={image.url} alt="" fill unoptimized sizes="80px" className="object-cover" />
                 </span>
-                <span className="block truncate px-2.5 py-2 text-left text-xs font-medium text-slate-700">{image.originalFilename || image.publicId}</span>
-                <span className="block px-2.5 pb-2 text-left text-[11px] text-slate-500">{(image.fileSizeBytes / 1024 / 1024).toFixed(2)} MB · {new Date(image.createdAt).toLocaleDateString()}</span>
+                <span className="min-w-0 flex-1 text-left">
+                  <span className="block truncate text-sm font-semibold text-slate-800">{image.originalFilename || image.publicId}</span>
+                  <span className="mt-1 block text-[11px] text-slate-500">{(image.fileSizeBytes / 1024 / 1024).toFixed(2)} MB · {new Date(image.createdAt).toLocaleDateString()}</span>
+                </span>
+                {value === image.url && <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-600 text-white"><Check className="h-4 w-4" aria-hidden="true" /></span>}
               </>
               return mode === "picker" ? (
-                <button key={image.id} type="button" onClick={() => selectImage(image)} className="overflow-hidden rounded-lg border border-slate-200 bg-white text-left transition hover:border-[#e9633b] hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#e9633b]">{content}</button>
+                <button key={image.id} type="button" onClick={() => selectImage(image)} className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2.5 text-left transition last:border-b-0 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#e9633b]">{content}</button>
               ) : (
-                <article key={image.id} className="overflow-hidden rounded-lg border border-slate-200 bg-white">{content}</article>
+                <article key={image.id} className="flex items-center gap-3 border-b border-slate-100 px-3 py-2.5 last:border-b-0">{content}</article>
               )
             })}
           </div>

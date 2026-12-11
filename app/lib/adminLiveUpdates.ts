@@ -1,4 +1,4 @@
-export type AdminLiveUpdate = "theme" | "notifications"
+export type AdminLiveUpdate = "theme" | "notifications" | "genres"
 
 const channelName = "wonder-music-admin-live-updates"
 const eventName = "wonder-music-admin-live-update"

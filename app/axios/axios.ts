@@ -94,6 +94,20 @@ export const themeApi = {
     userColors: () => http.get<import('../types').ThemeColor[]>('/api/config/theme'),
 };
 
+export const songApi = {
+    upload: (payload: { title: string; description?: string; genreId: number; isPublic: boolean }, audio: File, cover: File) => {
+        const formData = new FormData();
+        formData.append('song', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+        formData.append('file', audio);
+        formData.append('image', cover);
+        return http.post<import('../types').Song>('/api/songs', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+    },
+    report: (songId: number | string, payload: { reason: import('../types').SongReport['reason']; description?: string }) =>
+        http.post<import('../types').SongReport>(`/api/songs/${songId}/reports`, payload),
+};
+
 export const adminApi = {
     users: (params: { page: number; size: number; sort: "name" | "created"; direction: "asc" | "desc"; role?: string; query?: string }) =>
         http.get<import('../types').PageResponse<import('../types').AdminUser>>('/api/admin/users', { params }),
@@ -105,6 +119,16 @@ export const adminApi = {
         http.post<import('../types').ArtistRequest>(`/api/admin/artist-requests/${id}/approve`),
     declineArtistRequest: (id: number, reason: string) =>
         http.post<import('../types').ArtistRequest>(`/api/admin/artist-requests/${id}/decline`, { reason }),
+    songReviews: (params: { page: number; size: number; status: import('../types').SongReview['status'] | "ALL" }) =>
+        http.get<import('../types').PageResponse<import('../types').SongReview>>('/api/admin/songs/reviews', { params }),
+    approveSong: (id: number) =>
+        http.post<import('../types').SongReview>(`/api/admin/songs/${id}/approve`),
+    declineSong: (id: number, payload: { reason: string; note?: string }) =>
+        http.post<import('../types').SongReview>(`/api/admin/songs/${id}/decline`, payload),
+    songReports: (params: { page: number; size: number; status: import('../types').SongReport['status'] | "ALL" }) =>
+        http.get<import('../types').PageResponse<import('../types').SongReport>>('/api/admin/reports/songs', { params }),
+    resolveSongReport: (id: number, payload: { status: "RESOLVED" | "DISMISSED"; note?: string }) =>
+        http.patch<import('../types').SongReport>(`/api/admin/reports/songs/${id}`, payload),
     dashboard: (days = 7) =>
         http.get<import('../types').AdminDashboard>('/api/admin/dashboard', { params: { days } }),
     banners: () =>
@@ -117,6 +141,28 @@ export const adminApi = {
         http.patch<import('../types').AdminBanner>(`/api/admin/banners/${id}/status`, undefined, { params: { status } }),
     deleteBanner: (id: number) =>
         http.delete<void>(`/api/admin/banners/${id}`),
+    genres: () =>
+        http.get<import('../types').Genre[]>('/api/genres'),
+    createGenre: (payload: { name: string; description: string; image: File }) => {
+        const formData = new FormData();
+        formData.append('name', payload.name);
+        formData.append('description', payload.description);
+        formData.append('image', payload.image);
+        return http.post<import('../types').Genre>('/api/genres', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+    },
+    updateGenre: (id: import('../types').Id, payload: { name: string; description: string; image?: File }) => {
+        const formData = new FormData();
+        formData.append('name', payload.name);
+        formData.append('description', payload.description);
+        if (payload.image) formData.append('image', payload.image);
+        return http.put<import('../types').Genre>(`/api/genres/${id}`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+    },
+    deleteGenre: (id: import('../types').Id) =>
+        http.delete<void>(`/api/genres/${id}`),
     languages: () =>
         http.get<import('../types').SiteLanguage[]>('/api/admin/languages'),
     createLanguage: (payload: import('../types').SiteLanguage) =>

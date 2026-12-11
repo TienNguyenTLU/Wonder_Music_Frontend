@@ -28,18 +28,19 @@ import type { AdminDashboard, UserProfile } from "../types"
 import AdminManagementPages from "./AdminManagementPages"
 
 type AccessState = "checking" | "allowed" | "denied" | "error"
-type SectionKey = "overview" | "users" | "moderation" | "banners" | "media" | "settings" | "notifications" | "reports" | "analytics" | "logs"
+type SectionKey = "overview" | "users" | "moderation" | "banners" | "genres" | "media" | "settings" | "notifications" | "reports" | "analytics" | "logs"
 
 const navigation: { key: SectionKey; href: string; label: string; icon: LucideIcon; group: string; badge?: string }[] = [
   { key: "overview", href: "/admin", label: "Overview", icon: LayoutDashboard, group: "Workspace" },
-  { key: "users", href: "/admin/users", label: "User management", icon: Users, group: "People", badge: "3" },
-  { key: "moderation", href: "/admin/moderation", label: "Content moderation", icon: ShieldCheck, group: "Content", badge: "12" },
+  { key: "users", href: "/admin/users", label: "User management", icon: Users, group: "People" },
+  { key: "moderation", href: "/admin/moderation", label: "Content moderation", icon: ShieldCheck, group: "Content" },
   { key: "banners", href: "/admin/banners", label: "Banner management", icon: ImageIcon, group: "Content" },
+  { key: "genres", href: "/admin/genres", label: "Genre management", icon: Disc3, group: "Content" },
   { key: "media", href: "/admin/media", label: "Image library", icon: ImageIcon, group: "Content" },
   { key: "settings", href: "/admin/settings", label: "Web configuration", icon: SlidersHorizontal, group: "Platform" },
   { key: "notifications", href: "/admin/notifications", label: "Notifications", icon: Bell, group: "Platform" },
   { key: "logs", href: "/admin/logs", label: "Audit logs", icon: History, group: "Platform" },
-  { key: "reports", href: "/admin/reports", label: "Reports", icon: Flag, group: "Insights", badge: "2" },
+  { key: "reports", href: "/admin/reports", label: "Reports", icon: Flag, group: "Insights" },
   { key: "analytics", href: "/admin/analytics", label: "Statistics", icon: BarChart3, group: "Insights" },
 ]
 
@@ -105,10 +106,11 @@ function OverviewPage() {
     { key: "users" as const, title: "Users & artists", description: "Manage accounts and review artist requests.", icon: Users, meta: dashboard ? `${dashboard.totalUsers.toLocaleString()} registered users · ${dashboard.pendingArtistRequests} requests` : "Loading live data…", tone: "text-blue-700 bg-blue-50" },
     { key: "moderation" as const, title: "Content moderation", description: "Review music, artwork, and artist profiles.", icon: ShieldCheck, meta: dashboard ? `${dashboard.pendingSongs} tracks awaiting review` : "Loading live data…", tone: "text-amber-800 bg-amber-50" },
     { key: "banners" as const, title: "Campaign banners", description: "Update landing page and homepage promotions.", icon: ImageIcon, meta: "Manage live campaigns", tone: "text-violet-700 bg-violet-50" },
+    { key: "genres" as const, title: "Genres", description: "Manage music categories and their cover artwork.", icon: Disc3, meta: "Update categories across the site", tone: "text-orange-700 bg-orange-50" },
     { key: "media" as const, title: "Image library", description: "Upload and reuse banner artwork from Cloudinary.", icon: ImageIcon, meta: "Admin media assets", tone: "text-cyan-700 bg-cyan-50" },
     { key: "settings" as const, title: "Web configuration", description: "Manage languages and shared theme colors.", icon: SlidersHorizontal, meta: "Languages and theme palette", tone: "text-emerald-700 bg-emerald-50" },
     { key: "notifications" as const, title: "Notifications", description: "Compose platform announcements.", icon: Bell, meta: "Recent messages", tone: "text-sky-700 bg-sky-50" },
-    { key: "reports" as const, title: "Reports", description: "Triage community reports and track outcomes.", icon: Flag, meta: "2 open reports", tone: "text-rose-700 bg-rose-50" },
+    { key: "reports" as const, title: "Reports", description: "Triage song reports and track outcomes.", icon: Flag, meta: dashboard ? `${dashboard.openReports} open reports` : "Loading live data…", tone: "text-rose-700 bg-rose-50" },
   ]
 
   return (
@@ -147,7 +149,7 @@ function OverviewPage() {
       <section className="mb-6">
         <div className="mb-3 flex items-end justify-between gap-3">
           <div><h2 className="text-base font-semibold text-slate-950">Management workspaces</h2><p className="mt-1 text-xs text-slate-500">Choose a section to manage platform operations.</p></div>
-          <span className="hidden text-xs text-slate-500 sm:block">7 workspaces</span>
+          <span className="hidden text-xs text-slate-500 sm:block">8 workspaces</span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {groups.map(({ key, title, description, icon: Icon, meta, tone }) => (

@@ -5,6 +5,7 @@ import Image from "next/image"
 import { http } from "../axios/axios"
 import Sidebar from "../Components/sidebar"
 import Player from "../Components/player"
+import { subscribeToAdminLiveUpdates } from "../lib/adminLiveUpdates"
 import { ListPlus } from "lucide-react"
 import { toast } from "sonner"
 import type { Genre, Playlist, Song, Track } from "../types"
@@ -27,24 +28,32 @@ function CategoryContent() {
   useEffect(() => {
     if (!idParam) return
     let cancelled = false
-    http.get<Genre>(`/api/genres/${idParam}`)
-      .then((res) => {
-        if (cancelled) return
-        setHeader(res ?? null)
-      })
-      .catch(() => {})
-    return () => { cancelled = true }
+    const refresh = () => {
+      http.get<Genre>(`/api/genres/${idParam}`)
+        .then((res) => {
+          if (cancelled) return
+          setHeader(res ?? null)
+        })
+        .catch(() => {})
+    }
+    refresh()
+    const unsubscribe = subscribeToAdminLiveUpdates("genres", refresh)
+    return () => { cancelled = true; unsubscribe() }
   }, [idParam])
 
   useEffect(() => {
     if (!idParam) return
     let cancelled = false
-    http.get<Song[]>(`/api/songs/genre/${idParam}`)
-      .then((res) => {
-        if (!cancelled) setSongs(Array.isArray(res) ? res : [])
-      })
-      .catch(() => {})
-    return () => { cancelled = true }
+    const refresh = () => {
+      http.get<Song[]>(`/api/songs/genre/${idParam}`)
+        .then((res) => {
+          if (!cancelled) setSongs(Array.isArray(res) ? res : [])
+        })
+        .catch(() => {})
+    }
+    refresh()
+    const unsubscribe = subscribeToAdminLiveUpdates("genres", refresh)
+    return () => { cancelled = true; unsubscribe() }
   }, [idParam])
 
   useEffect(() => {

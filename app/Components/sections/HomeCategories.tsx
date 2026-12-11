@@ -5,6 +5,7 @@ import Link from "next/link"
 import { memo, useEffect, useState } from "react"
 import { ArrowUpRight } from "lucide-react"
 import { http } from "../../axios/axios"
+import { subscribeToAdminLiveUpdates } from "../../lib/adminLiveUpdates"
 import { getErrorMessage } from "../../lib/errors"
 import type { Genre } from "../../types"
 
@@ -15,19 +16,23 @@ function HomeCategories() {
 
   useEffect(() => {
     let cancelled = false
-    http.get<Genre[]>("/api/genres")
-      .then((data) => {
-        if (cancelled) return
-        setCategories(Array.isArray(data) ? data : [])
-        setError("")
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(getErrorMessage(err, "Genres could not be loaded."))
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => { cancelled = true }
+    const refresh = () => {
+      http.get<Genre[]>("/api/genres")
+        .then((data) => {
+          if (cancelled) return
+          setCategories(Array.isArray(data) ? data : [])
+          setError("")
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) setError(getErrorMessage(err, "Genres could not be loaded."))
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false)
+        })
+    }
+    refresh()
+    const unsubscribe = subscribeToAdminLiveUpdates("genres", refresh)
+    return () => { cancelled = true; unsubscribe() }
   }, [])
 
   return (

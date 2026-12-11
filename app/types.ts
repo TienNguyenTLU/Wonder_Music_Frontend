@@ -38,6 +38,9 @@ export type Song = {
   thumbnailUrl?: string
   duration?: number | string
   status?: string
+  isPublic?: boolean
+  moderationReason?: string | null
+  moderationNote?: string | null
   createdAt?: string
   songCreatedAt?: string
   artist?: Artist | null
@@ -176,6 +179,37 @@ export type AdminMediaImage = {
   originalFilename?: string | null
   format?: string | null
   fileSizeBytes: number
+  createdAt: string
+}
+
+export type SongReview = {
+  id: number
+  title: string
+  description?: string | null
+  fileUrl?: string | null
+  coverUrl?: string | null
+  duration?: number | null
+  status: "PENDING" | "ACTIVE" | "DECLINED"
+  isPublic: boolean
+  moderationReason?: string | null
+  moderationNote?: string | null
+  createdAt: string
+  artistName?: string | null
+  uploaderId: number
+  uploaderName: string
+}
+
+export type SongReport = {
+  id: number
+  songId: number
+  songTitle: string
+  uploaderName: string
+  reporterId: number
+  reporterName: string
+  reason: "COPYRIGHT" | "INAPPROPRIATE" | "SPAM" | "OTHER"
+  description?: string | null
+  status: "OPEN" | "RESOLVED" | "DISMISSED"
+  resolutionNote?: string | null
   createdAt: string
 }
 

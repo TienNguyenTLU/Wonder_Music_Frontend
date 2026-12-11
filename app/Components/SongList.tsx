@@ -1,73 +1,64 @@
 "use client"
 
-import { useEffect, useState, useMemo } from "react"
+import { useEffect, useMemo, useState, type FormEvent } from "react"
 import Image from "next/image"
-import { http } from "../axios/axios"
-import { Search, Clock, ListPlus, Play } from "lucide-react"
+import { http, songApi } from "../axios/axios"
+import { Search, Clock, ListPlus, Play, Flag, X } from "lucide-react"
 import AddToPlaylistModal from "./AddToPlaylistModal"
 import { toast } from "sonner"
 import Player from "./player"
 import type { Song, Track } from "../types"
+import { getErrorMessage } from "../lib/errors"
 
 type Props = {
   title: string
   endpoint?: string
   defaultSort?: "newest" | "az" | "za"
-  /** Optional: pass songs directly instead of fetching. */
   songs?: Song[]
 }
+
+type ReportReason = "COPYRIGHT" | "INAPPROPRIATE" | "SPAM" | "OTHER"
 
 export default function SongList({ title, endpoint = "/api/songs", defaultSort = "newest", songs: initialSongs }: Props) {
   const [songs, setSongs] = useState<Song[]>(initialSongs ?? [])
   const [search, setSearch] = useState("")
   const [sortType, setSortType] = useState<"az" | "za" | "newest">(defaultSort)
-
-  // Player state
   const [queue, setQueue] = useState<Track[]>([])
   const [autoPlay, setAutoPlay] = useState(false)
   const [playToken, setPlayToken] = useState(0)
-
-  // Modal state
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [selectedSongId, setSelectedSongId] = useState<string | null>(null)
+  const [reportTarget, setReportTarget] = useState<Song | null>(null)
+  const [reportReason, setReportReason] = useState<ReportReason>("OTHER")
+  const [reportDescription, setReportDescription] = useState("")
+  const [submittingReport, setSubmittingReport] = useState(false)
 
   useEffect(() => {
     if (initialSongs) return
     let cancelled = false
     http.get<Song[]>(endpoint)
-      .then((res) => {
-        if (!cancelled) setSongs(Array.isArray(res) ? res : [])
-      })
-      .catch(() => {
-        if (!cancelled) toast.error("Failed to load songs")
-      })
+      .then((res) => { if (!cancelled) setSongs(Array.isArray(res) ? res : []) })
+      .catch(() => { if (!cancelled) toast.error("Failed to load songs") })
     return () => { cancelled = true }
   }, [endpoint, initialSongs])
 
   const filtered = useMemo(() => {
     let list = [...songs]
-
-    // Filter
     if (search) {
-      const q = search.toLowerCase()
-      list = list.filter(s =>
-        (s.title || s.songName || "").toLowerCase().includes(q) ||
-        (s.artistName || s.artist?.name || "").toLowerCase().includes(q)
-      )
+      const query = search.toLowerCase()
+      list = list.filter((song) =>
+        (song.title || song.songName || "").toLowerCase().includes(query)
+        || (song.artistName || song.artist?.name || "").toLowerCase().includes(query))
     }
-
-    // Sort
     list.sort((a, b) => {
       if (sortType === "newest") {
-        return new Date(b.createdAt || b.songCreatedAt || 0).getTime() - new Date(a.createdAt || a.songCreatedAt || 0).getTime()
+        return new Date(b.createdAt || b.songCreatedAt || 0).getTime()
+          - new Date(a.createdAt || a.songCreatedAt || 0).getTime()
       }
-      const na = (a.title || a.songName || "").toLowerCase()
-      const nb = (b.title || b.songName || "").toLowerCase()
-      if (sortType === "az") return na.localeCompare(nb)
-      if (sortType === "za") return nb.localeCompare(na)
-      return 0
+      const titleA = (a.title || a.songName || "").toLowerCase()
+      const titleB = (b.title || b.songName || "").toLowerCase()
+      return sortType === "az" ? titleA.localeCompare(titleB) : titleB.localeCompare(titleA)
     })
-
     return list
   }, [songs, search, sortType])
 
@@ -76,124 +67,101 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
       src: song.fileUrl || "",
       title: song.title || song.songName || "Untitled",
       artist: song.artistName || song.artist?.name || "Unknown",
-      cover: song.coverUrl || song.songCoverUrl || "/1.jpeg"
+      cover: song.coverUrl || song.songCoverUrl || "/1.jpeg",
     }])
     setAutoPlay(true)
-    setPlayToken((t) => t + 1)
+    setPlayToken((current) => current + 1)
   }
 
-  function openAddToPlaylist(e: React.MouseEvent, songId: string) {
-    e.stopPropagation()
+  function openAddToPlaylist(event: React.MouseEvent, songId: string) {
+    event.stopPropagation()
     setSelectedSongId(songId)
     setAddModalOpen(true)
   }
 
-  function fmtDate(d?: string) {
-    if (!d) return "-"
-    return new Date(d).toLocaleDateString()
+  async function submitReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!reportTarget?.id || submittingReport) return
+    setSubmittingReport(true)
+    try {
+      await songApi.report(reportTarget.id, { reason: reportReason, description: reportDescription })
+      toast.success("Report submitted for review")
+      setReportTarget(null)
+      setReportDescription("")
+      setReportReason("OTHER")
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not submit report"))
+    } finally {
+      setSubmittingReport(false)
+    }
+  }
+
+  function fmtDate(date?: string) {
+    return date ? new Date(date).toLocaleDateString() : "-"
   }
 
   return (
-    <div className="w-full min-h-screen">
-        <div className="p-8 pb-28">
-          {/* Header */}
-          <div className="flex items-center justify-between mb-8">
-            <h1 className="text-3xl font-bold">{title}</h1>
-            <div className="flex items-center gap-4">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50" width={18} />
-                <input
-                  type="text"
-                  placeholder="Search songs..."
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  className="bg-white/10 border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-white/30 transition w-64"
-                />
-              </div>
-              <select
-                value={sortType}
-                onChange={(e) => setSortType(e.target.value as "az" | "za" | "newest")}
-                className="bg-white/10 border border-white/10 rounded-full px-4 py-2 text-sm focus:outline-none cursor-pointer"
-              >
-                <option value="newest" className="bg-[#222]">Newest</option>
-                <option value="az" className="bg-[#222]">A-Z</option>
-                <option value="za" className="bg-[#222]">Z-A</option>
-              </select>
-            </div>
-          </div>
-
-          {/* List Header */}
-          <div className="grid grid-cols-[40px_2fr_1fr_120px_60px] gap-4 px-4 py-2 text-white/50 text-sm border-b border-white/10 mb-2">
-            <div>#</div>
-            <div>Title</div>
-            <div>Artist</div>
-            <div className="flex items-center gap-1"><Clock width={14} /> Date</div>
-            <div className="text-center">Add</div>
-          </div>
-
-          {/* List */}
-          <div className="space-y-1">
-            {filtered.map((song, i) => (
-              <div
-                key={song.id ?? i}
-                className="group grid grid-cols-[40px_2fr_1fr_120px_60px] items-center gap-4 px-4 py-2 rounded-lg hover:bg-white/10 transition cursor-pointer"
-                onClick={() => play(song)}
-              >
-                <div className="text-white/50 group-hover:text-white">{i + 1}</div>
-
-                {/* Title & Cover */}
-                <div className="flex items-center gap-3 overflow-hidden">
-                  <div className="relative w-10 h-10 rounded overflow-hidden bg-white/5 flex-shrink-0">
-                    <Image
-                      src={song.coverUrl || song.songCoverUrl || "/1.jpeg"}
-                      alt={song.title || "Song"}
-                      fill
-                      sizes="40px"
-                      className="object-cover"
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition">
-                      <Play fill="white" width={14} height={14} />
-                    </div>
-                  </div>
-                  <div className="font-medium truncate text-white/90">{song.title || song.songName}</div>
-                </div>
-
-                {/* Artist */}
-                <div className="text-sm text-white/70 truncate">
-                  {song.artistName || song.artist?.name || "Unknown"}
-                </div>
-
-                {/* Date */}
-                <div className="text-sm text-white/50 truncate">
-                  {fmtDate(song.createdAt || song.songCreatedAt)}
-                </div>
-
-                {/* Add Button */}
-                <div className="flex justify-center">
-                  <button
-                    onClick={(e) => openAddToPlaylist(e, String(song.id ?? ""))}
-                    className="p-2 rounded-full hover:bg-white/20 text-white/50 hover:text-white transition"
-                    title="Add to playlist"
-                    aria-label="Add to playlist"
-                  >
-                    <ListPlus width={18} />
-                  </button>
-                </div>
-              </div>
-            ))}
-            {filtered.length === 0 && (
-              <div className="text-center py-10 text-white/50">No songs found</div>
-            )}
+    <div className="min-h-screen w-full">
+      <div className="p-8 pb-28">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-3xl font-bold">{title}</h1>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="relative">
+              <span className="sr-only">Search songs</span>
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50" width={18} aria-hidden="true" />
+              <input type="search" placeholder="Search songs..." value={search} onChange={(event) => setSearch(event.target.value)} className="w-64 rounded-full border border-white/10 bg-white/10 py-2 pl-10 pr-4 text-sm transition focus:border-white/30 focus:outline-none" />
+            </label>
+            <select aria-label="Sort songs" value={sortType} onChange={(event) => setSortType(event.target.value as "az" | "za" | "newest")} className="cursor-pointer rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm focus:outline-none">
+              <option value="newest" className="bg-[#222]">Newest</option>
+              <option value="az" className="bg-[#222]">A-Z</option>
+              <option value="za" className="bg-[#222]">Z-A</option>
+            </select>
           </div>
         </div>
 
-        <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
+        <div className="overflow-x-auto">
+          <div className="min-w-[760px]">
+            <div className="mb-2 grid grid-cols-[40px_2fr_1fr_120px_60px_60px] gap-4 border-b border-white/10 px-4 py-2 text-sm text-white/50">
+              <div>#</div><div>Title</div><div>Artist</div><div className="flex items-center gap-1"><Clock width={14} />Date</div><div className="text-center">Add</div><div className="text-center">Report</div>
+            </div>
+            <div className="space-y-1">
+              {filtered.map((song, index) => (
+                <div key={song.id ?? index} className="group grid cursor-pointer grid-cols-[40px_2fr_1fr_120px_60px_60px] items-center gap-4 rounded-lg px-4 py-2 transition hover:bg-white/10" onClick={() => play(song)}>
+                  <div className="text-white/50 group-hover:text-white">{index + 1}</div>
+                  <div className="flex min-w-0 items-center gap-3 overflow-hidden">
+                    <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded bg-white/5">
+                      <Image src={song.coverUrl || song.songCoverUrl || "/1.jpeg"} alt={song.title || "Song"} fill sizes="40px" className="object-cover" />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition group-hover:opacity-100"><Play fill="white" width={14} height={14} /></div>
+                    </div>
+                    <div className="truncate font-medium text-white/90">{song.title || song.songName}</div>
+                  </div>
+                  <div className="truncate text-sm text-white/70">{song.artistName || song.artist?.name || "Unknown"}</div>
+                  <div className="truncate text-sm text-white/50">{fmtDate(song.createdAt || song.songCreatedAt)}</div>
+                  <div className="flex justify-center">
+                    <button type="button" onClick={(event) => openAddToPlaylist(event, String(song.id ?? ""))} className="rounded-full p-2 text-white/50 transition hover:bg-white/20 hover:text-white" title="Add to playlist" aria-label="Add to playlist"><ListPlus width={18} /></button>
+                  </div>
+                  <div className="flex justify-center">
+                    <button type="button" onClick={(event) => { event.stopPropagation(); setReportTarget(song) }} className="rounded-full p-2 text-white/45 transition hover:bg-rose-500/15 hover:text-rose-300" title="Report this public song" aria-label={`Report ${song.title || song.songName || "song"}`}><Flag width={16} /></button>
+                  </div>
+                </div>
+              ))}
+              {filtered.length === 0 && <div className="py-10 text-center text-white/50">No songs found</div>}
+            </div>
+          </div>
+        </div>
+      </div>
 
-        <AddToPlaylistModal
-          open={addModalOpen}
-          onOpenChange={setAddModalOpen}
-          songId={selectedSongId}
-        />
+      <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
+      <AddToPlaylistModal open={addModalOpen} onOpenChange={setAddModalOpen} songId={selectedSongId} />
+
+      {reportTarget && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !submittingReport) setReportTarget(null) }}>
+        <form role="dialog" aria-modal="true" aria-labelledby="song-report-title" onSubmit={submitReport} className="w-full max-w-md rounded-2xl border border-white/10 bg-zinc-900 p-5 text-white shadow-2xl">
+          <div className="flex items-start justify-between gap-4"><div><h2 id="song-report-title" className="text-lg font-semibold">Report public song</h2><p className="mt-1 text-sm text-white/60">{reportTarget.title || reportTarget.songName}</p></div><button type="button" disabled={submittingReport} onClick={() => setReportTarget(null)} aria-label="Close report dialog" className="rounded-lg p-2 text-white/60 hover:bg-white/10"><X size={18} /></button></div>
+          <label className="mt-5 block text-sm font-medium">Reason<select value={reportReason} onChange={(event) => setReportReason(event.target.value as ReportReason)} className="mt-1.5 h-10 w-full rounded-lg border border-white/15 bg-zinc-800 px-3 text-sm text-white"><option value="COPYRIGHT">Copyright concern</option><option value="INAPPROPRIATE">Inappropriate content</option><option value="SPAM">Spam or misleading</option><option value="OTHER">Other</option></select></label>
+          <label className="mt-4 block text-sm font-medium">Details <span className="font-normal text-white/50">(optional)</span><textarea maxLength={2000} rows={4} value={reportDescription} onChange={(event) => setReportDescription(event.target.value)} className="mt-1.5 w-full resize-y rounded-lg border border-white/15 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-white/35" placeholder="Share context that can help our review." /></label>
+          <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={submittingReport} onClick={() => setReportTarget(null)} className="rounded-lg px-3 py-2 text-sm text-white/70 hover:bg-white/10 disabled:opacity-50">Cancel</button><button type="submit" disabled={submittingReport} className="rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400 disabled:opacity-50">{submittingReport ? "Sending…" : "Submit report"}</button></div>
+        </form>
+      </div>}
     </div>
   )
 }

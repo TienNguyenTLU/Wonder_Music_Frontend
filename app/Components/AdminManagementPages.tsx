@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState, type ButtonHTMLAttributes, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react"
+import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react"
+import Image from "next/image"
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -19,29 +20,19 @@ import {
   Plus,
   Search,
   Send,
-  ShieldCheck,
   Trash2,
   Users,
   X,
 } from "lucide-react"
 import { toast } from "sonner"
 import { adminApi } from "../axios/axios"
+import { getErrorMessage } from "../lib/errors"
 import { publishAdminLiveUpdate } from "../lib/adminLiveUpdates"
 import MediaImageLibrary from "./MediaImageLibrary"
-import type { AdminBanner, AdminDashboard, AdminUser, ArtistRequest, NotificationCampaign, PageResponse, SiteLanguage, ThemeColor } from "../types"
+import type { AdminBanner, AdminDashboard, AdminUser, ArtistRequest, Genre, NotificationCampaign, PageResponse, SiteLanguage, SongReport, SongReview, ThemeColor } from "../types"
 
-type AdminSection = "users" | "moderation" | "banners" | "media" | "settings" | "notifications" | "reports" | "analytics" | "logs"
+type AdminSection = "users" | "moderation" | "banners" | "genres" | "media" | "settings" | "notifications" | "reports" | "analytics" | "logs"
 type ButtonVariant = "primary" | "secondary" | "danger" | "quiet"
-
-type ReviewItem = {
-  id: number
-  title: string
-  artist: string
-  kind: "Track" | "Album art" | "Artist profile"
-  submitted: string
-  status: "Pending" | "Approved" | "Declined"
-  reason?: string
-}
 
 function ActionButton({
   variant = "secondary",
@@ -83,15 +74,6 @@ function SectionHeading({
       </div>
       {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </header>
-  )
-}
-
-function PreviewNotice() {
-  return (
-    <div className="mb-5 flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
-      <p><span className="font-semibold">Preview mode.</span> Sample data and actions are local to this screen; they are not saved or sent.</p>
-    </div>
   )
 }
 
@@ -222,65 +204,95 @@ function UsersPage() {
 }
 
 function ModerationPage() {
-  const [items, setItems] = useState<ReviewItem[]>([
-    { id: 1, title: "Glasshouse", artist: "Luna Park", kind: "Track", submitted: "12 min ago", status: "Pending" },
-    { id: 2, title: "Night Drive — cover art", artist: "Theo Rivers", kind: "Album art", submitted: "38 min ago", status: "Pending" },
-    { id: 3, title: "Artist profile", artist: "Milo Gray", kind: "Artist profile", submitted: "1 hour ago", status: "Pending" },
-    { id: 4, title: "Soft Landing", artist: "Ari Wells", kind: "Track", submitted: "Yesterday", status: "Approved" },
-  ])
-  const [filter, setFilter] = useState<ReviewItem["status"] | "All">("Pending")
-  const [selected, setSelected] = useState<ReviewItem | null>(null)
-  const [reason, setReason] = useState("")
+  const [filter, setFilter] = useState<SongReview["status"] | "ALL">("PENDING")
+  const [page, setPage] = useState(0)
+  const [reviews, setReviews] = useState<PageResponse<SongReview>>({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 })
+  const [loadedKey, setLoadedKey] = useState("")
+  const loading = loadedKey !== `${filter}:${page}`
+  const [selected, setSelected] = useState<SongReview | null>(null)
+  const [declineReason, setDeclineReason] = useState("COPYRIGHT")
+  const [declineNote, setDeclineNote] = useState("")
   const [declineOpen, setDeclineOpen] = useState(false)
-  const visibleItems = items.filter((item) => filter === "All" || item.status === filter)
 
-  function updateStatus(id: number, status: ReviewItem["status"], declineReason?: string) {
-    setItems((current) => current.map((item) => item.id === id ? { ...item, status, reason: declineReason } : item))
-    setSelected(null)
-    setDeclineOpen(false)
-    setReason("")
-    toast.success(`Content ${status.toLowerCase()} in preview`)
+  const fetchReviews = useCallback(
+    () => adminApi.songReviews({ page, size: 20, status: filter }),
+    [page, filter],
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    fetchReviews()
+      .then((result) => { if (!cancelled) setReviews(result) })
+      .catch(() => { if (!cancelled) toast.error("Could not load music review queue") })
+      .finally(() => { if (!cancelled) setLoadedKey(`${filter}:${page}`) })
+    return () => { cancelled = true }
+  }, [fetchReviews, filter, page])
+
+  async function loadReviews() {
+    try {
+      setReviews(await fetchReviews())
+      setLoadedKey(`${filter}:${page}`)
+    } catch {
+      toast.error("Could not reload music review queue")
+    }
   }
 
-  function submitDecline(event: FormEvent<HTMLFormElement>) {
+  async function approveSelected() {
+    if (!selected) return
+    try {
+      await adminApi.approveSong(selected.id)
+      toast.success("Song approved")
+      setSelected(null)
+      await loadReviews()
+    } catch {
+      toast.error("Could not approve song")
+    }
+  }
+
+  async function declineSelected(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!selected || !reason.trim()) return
-    updateStatus(selected.id, "Declined", reason.trim())
+    if (!selected) return
+    try {
+      await adminApi.declineSong(selected.id, { reason: declineReason, note: declineNote })
+      toast.success("Song declined")
+      setSelected(null)
+      setDeclineOpen(false)
+      setDeclineNote("")
+      setDeclineReason("COPYRIGHT")
+      await loadReviews()
+    } catch {
+      toast.error("Could not decline song")
+    }
   }
 
   return (
     <>
-      <SectionHeading eyebrow="Content moderation" title="Review queue" description="Inspect submitted content and record clear approval or decline decisions." action={<StatusTag tone="amber">{items.filter((item) => item.status === "Pending").length} awaiting review</StatusTag>} />
-      <PreviewNotice />
-      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter moderation items">
-        {(["Pending", "Approved", "Declined", "All"] as const).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${filter === value ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{value}<span className="ml-1.5 text-xs opacity-70">{value === "All" ? items.length : items.filter((item) => item.status === value).length}</span></button>)}
+      <SectionHeading eyebrow="Content moderation" title="Music review queue" description="Listen to user submissions and approve or decline them with a reason and moderator note." action={<StatusTag tone="amber">{filter === "PENDING" ? reviews.totalElements : "Manual review"}</StatusTag>} />
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter music reviews">
+        {([["PENDING", "Pending"], ["ACTIVE", "Approved"], ["DECLINED", "Declined"], ["ALL", "All"]] as const).map(([value, label]) => <button key={value} type="button" onClick={() => { setFilter(value); setPage(0) }} className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${filter === value ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{label}{filter === value && <span className="ml-1.5 text-xs opacity-70">{reviews.totalElements}</span>}</button>)}
       </div>
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left">
-            <caption className="sr-only">Submitted music and artist content awaiting moderation</caption>
-            <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Submission</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Submitted</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Review</th></tr></thead>
-            <tbody>{visibleItems.map((item) => (
-              <tr key={item.id} className="border-t border-slate-100">
-                <td className="px-5 py-4"><p className="text-sm font-semibold text-slate-900">{item.title}</p><p className="mt-0.5 text-xs text-slate-500">by {item.artist}</p>{item.reason && <p className="mt-1 text-xs text-rose-700">Reason: {item.reason}</p>}</td>
-                <td className="px-4 py-4 text-sm text-slate-600">{item.kind}</td><td className="px-4 py-4 text-sm text-slate-500">{item.submitted}</td>
-                <td className="px-4 py-4"><StatusTag tone={item.status === "Pending" ? "amber" : item.status === "Approved" ? "green" : "red"}>{item.status}</StatusTag></td>
-                <td className="px-5 py-4"><div className="flex justify-end"><ActionButton onClick={() => { setSelected(item); setDeclineOpen(false) }}><Eye className="h-4 w-4" aria-hidden="true" />Review</ActionButton></div></td>
-              </tr>
-            ))}</tbody>
-          </table>
-          {visibleItems.length === 0 && <p className="px-5 py-12 text-center text-sm text-slate-500">No submissions in this view.</p>}
-        </div>
-      </section>
+      {loading ? <p className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">Loading review queue…</p> : reviews.content.length ? <section className="space-y-3">{reviews.content.map((item) => (
+        <article key={item.id} className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center">
+          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-100"><Image src={item.coverUrl || "/1.jpeg"} alt="" fill sizes="80px" className="object-cover" /></div>
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold text-slate-900">{item.title}</h2><StatusTag tone={item.status === "PENDING" ? "amber" : item.status === "ACTIVE" ? "green" : "red"}>{item.status}</StatusTag><StatusTag tone={item.isPublic ? "blue" : "neutral"}>{item.isPublic ? "Public after approval" : "Private"}</StatusTag></div>
+            <p className="mt-1 text-xs text-slate-500">Uploaded by {item.uploaderName}{item.artistName ? ` · ${item.artistName}` : ""} · {new Date(item.createdAt).toLocaleString()}</p>
+            {item.description && <p className="mt-2 line-clamp-2 text-sm text-slate-600">{item.description}</p>}
+            {(item.moderationReason || item.moderationNote) && <p className="mt-1 text-xs text-rose-700">Decline: {item.moderationReason?.replaceAll("_", " ")}{item.moderationNote ? ` — ${item.moderationNote}` : ""}</p>}
+            {item.fileUrl && <audio controls preload="none" src={item.fileUrl} className="mt-3 h-9 max-w-md" aria-label={`Listen to ${item.title}`} />}
+          </div>
+          <div className="flex shrink-0 justify-end"><ActionButton onClick={() => { setSelected(item); setDeclineOpen(false) }}><Eye className="h-4 w-4" aria-hidden="true" />Review</ActionButton></div>
+        </article>
+      ))}<div className="flex items-center justify-between"><p className="text-xs text-slate-500">Page {reviews.number + 1} of {Math.max(reviews.totalPages, 1)}</p><div className="flex gap-2"><ActionButton disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</ActionButton><ActionButton disabled={page + 1 >= reviews.totalPages} onClick={() => setPage((current) => current + 1)}>Next</ActionButton></div></div></section> : <p className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">No songs in this review state.</p>}
       {selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }}>
           <section role="dialog" aria-modal="true" aria-labelledby="review-title" className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
-            <div className="flex items-start justify-between"><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{selected.kind} review</p><h2 id="review-title" className="mt-1 text-xl font-semibold text-slate-950">{selected.title}</h2><p className="mt-1 text-sm text-slate-500">Submitted by {selected.artist} · {selected.submitted}</p></div><ActionButton aria-label="Close review" variant="quiet" className="h-9 w-9 px-0" onClick={() => setSelected(null)}><X className="h-4 w-4" aria-hidden="true" /></ActionButton></div>
-            <div className="my-5 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="flex h-32 items-center justify-center rounded-lg bg-gradient-to-br from-slate-200 via-slate-100 to-[#fff0ea]"><Music2 className="h-9 w-9 text-slate-400" aria-hidden="true" /></div><p className="mt-3 text-xs leading-5 text-slate-600">Preview placeholder. Submitted media is not connected in this UI prototype.</p></div>
+            <div className="flex items-start justify-between"><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Music submission · {selected.isPublic ? "Public" : "Private"}</p><h2 id="review-title" className="mt-1 text-xl font-semibold text-slate-950">{selected.title}</h2><p className="mt-1 text-sm text-slate-500">Submitted by {selected.uploaderName} · {new Date(selected.createdAt).toLocaleString()}</p></div><ActionButton aria-label="Close review" variant="quiet" className="h-9 w-9 px-0" onClick={() => setSelected(null)}><X className="h-4 w-4" aria-hidden="true" /></ActionButton></div>
+            {selected.description && <p className="mt-4 whitespace-pre-wrap text-sm text-slate-700">{selected.description}</p>}
+            <div className="my-5 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="relative mx-auto aspect-square w-36 overflow-hidden rounded-lg bg-slate-200"><Image src={selected.coverUrl || "/1.jpeg"} alt={`${selected.title} cover`} fill sizes="144px" className="object-cover" /></div>{selected.fileUrl && <audio controls preload="none" src={selected.fileUrl} className="w-full" aria-label={`Listen to ${selected.title}`} />}</div>
             {declineOpen ? (
-              <form onSubmit={submitDecline}><label htmlFor="decline-reason" className="mb-1.5 block text-sm font-semibold text-slate-800">Reason for declining <span className="text-rose-600">*</span></label><textarea id="decline-reason" required minLength={5} value={reason} onChange={(event) => setReason(event.target.value)} rows={3} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#e9633b] focus:ring-2 focus:ring-[#e9633b]/15" placeholder="Explain what needs to change..." /><div className="mt-4 flex justify-end gap-2"><ActionButton type="button" onClick={() => setDeclineOpen(false)}>Back</ActionButton><ActionButton type="submit" variant="danger" disabled={reason.trim().length < 5}><X className="h-4 w-4" aria-hidden="true" />Decline with reason</ActionButton></div></form>
+              <form onSubmit={declineSelected}><label htmlFor="decline-reason" className="mb-1.5 block text-sm font-semibold text-slate-800">Reason for declining <span className="text-rose-600">*</span></label><select id="decline-reason" value={declineReason} onChange={(event) => setDeclineReason(event.target.value)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"><option value="COPYRIGHT">Copyright concern</option><option value="POLICY_VIOLATION">Policy violation</option><option value="AUDIO_QUALITY">Audio quality</option><option value="METADATA">Incorrect metadata</option><option value="DUPLICATE">Duplicate upload</option><option value="OTHER">Other</option></select><label htmlFor="decline-note" className="mt-3 mb-1.5 block text-sm font-semibold text-slate-800">Moderator note <span className="font-normal text-slate-500">(optional)</span></label><textarea id="decline-note" maxLength={2000} value={declineNote} onChange={(event) => setDeclineNote(event.target.value)} rows={3} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#e9633b] focus:ring-2 focus:ring-[#e9633b]/15" placeholder="Explain what needs to change..." /><div className="mt-4 flex justify-end gap-2"><ActionButton type="button" onClick={() => setDeclineOpen(false)}>Back</ActionButton><ActionButton type="submit" variant="danger"><X className="h-4 w-4" aria-hidden="true" />Decline song</ActionButton></div></form>
             ) : (
-              <div className="flex flex-wrap justify-end gap-2"><ActionButton onClick={() => setDeclineOpen(true)} variant="danger"><X className="h-4 w-4" aria-hidden="true" />Decline</ActionButton><ActionButton onClick={() => updateStatus(selected.id, "Approved")} variant="primary"><Check className="h-4 w-4" aria-hidden="true" />Approve</ActionButton></div>
+              selected.status === "PENDING" && <div className="flex flex-wrap justify-end gap-2"><ActionButton onClick={() => setDeclineOpen(true)} variant="danger"><X className="h-4 w-4" aria-hidden="true" />Decline</ActionButton><ActionButton onClick={approveSelected} variant="primary"><Check className="h-4 w-4" aria-hidden="true" />Approve</ActionButton></div>
             )}
           </section>
         </div>
@@ -391,6 +403,167 @@ function MediaPage() {
     <>
       <SectionHeading eyebrow="Media management" title="Image library" description="Upload and reuse banner artwork and other admin images stored in Cloudinary." />
       <MediaImageLibrary mode="manage" />
+    </>
+  )
+}
+
+function GenresPage() {
+  const [genres, setGenres] = useState<Genre[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [editingId, setEditingId] = useState<Genre["id"] | null>(null)
+  const [name, setName] = useState("")
+  const [description, setDescription] = useState("")
+  const [cover, setCover] = useState<File | null>(null)
+  const [coverPreview, setCoverPreview] = useState("")
+  const [currentCover, setCurrentCover] = useState("")
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    let cancelled = false
+    adminApi.genres()
+      .then((result) => { if (!cancelled) setGenres(result) })
+      .catch(() => { if (!cancelled) setError("Genres could not be loaded.") })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => () => {
+    if (coverPreview) URL.revokeObjectURL(coverPreview)
+  }, [coverPreview])
+
+  function chooseCover(file: File | null) {
+    setCover(file)
+    setCoverPreview(file ? URL.createObjectURL(file) : "")
+  }
+
+  function clearForm() {
+    setEditingId(null)
+    setName("")
+    setDescription("")
+    setCover(null)
+    setCoverPreview("")
+    setCurrentCover("")
+    setError("")
+  }
+
+  function editGenre(genre: Genre) {
+    if (genre.id == null) return
+    setEditingId(genre.id)
+    setName(genre.name)
+    setDescription(genre.description || "")
+    setCover(null)
+    setCoverPreview("")
+    setCurrentCover(genre.imageUrl || "")
+    setError("")
+  }
+
+  async function saveGenre(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!cover && (editingId == null || !currentCover)) {
+      setError("Choose a cover image for this genre.")
+      return
+    }
+    setSaving(true)
+    setError("")
+    try {
+      const payload = { name: name.trim(), description: description.trim() }
+      if (editingId != null) {
+        const updated = await adminApi.updateGenre(editingId, { ...payload, image: cover || undefined })
+        setGenres((current) => current.map((genre) => genre.id === updated.id ? updated : genre).sort((a, b) => a.name.localeCompare(b.name)))
+        toast.success("Genre updated")
+      } else {
+        if (!cover) throw new Error("Choose a cover image for this genre.")
+        const created = await adminApi.createGenre({ ...payload, image: cover })
+        setGenres((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)))
+        toast.success("Genre created")
+      }
+      publishAdminLiveUpdate("genres")
+      clearForm()
+    } catch (saveError: unknown) {
+      const message = getErrorMessage(saveError, "Could not save genre.")
+      setError(message)
+      toast.error(message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function deleteGenre(genre: Genre) {
+    if (genre.id == null || !window.confirm(`Delete the "${genre.name}" genre?`)) return
+    try {
+      await adminApi.deleteGenre(genre.id)
+      setGenres((current) => current.filter((item) => item.id !== genre.id))
+      publishAdminLiveUpdate("genres")
+      toast.success("Genre deleted")
+      if (editingId === genre.id) clearForm()
+    } catch (deleteError: unknown) {
+      toast.error(getErrorMessage(deleteError, "Could not delete genre."))
+    }
+  }
+
+  return (
+    <>
+      <SectionHeading eyebrow="Content management" title="Genres" description="Manage the categories and cover artwork shown across the music experience." action={<StatusTag tone="blue">{genres.length} genres</StatusTag>} />
+      {error && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]">
+        <form onSubmit={saveGenre} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-5 border-b border-slate-100 pb-4">
+            <p className="text-xs font-medium text-slate-500">{editingId != null ? "Update an existing category" : "Create a new category"}</p>
+            <h2 className="mt-1 text-base font-semibold text-slate-950">{editingId != null ? "Edit genre" : "New genre"}</h2>
+          </div>
+          <label className="block text-xs font-semibold text-slate-700">Genre name
+            <TextInput required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Indie pop" className="mt-1.5" />
+          </label>
+          <label className="mt-4 block text-xs font-semibold text-slate-700">Description <span className="font-normal text-slate-400">Optional</span>
+            <textarea maxLength={1000} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe this genre" className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#e9633b] focus:ring-2 focus:ring-[#e9633b]/15" />
+          </label>
+          <div className="mt-4">
+            <p className="mb-1.5 text-xs font-semibold text-slate-700">Cover image {editingId != null && <span className="font-normal text-slate-400">Optional when editing</span>}</p>
+            <label className="flex min-h-[92px] cursor-pointer items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 transition hover:border-[#e9633b] hover:bg-slate-100">
+              <span className="relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-200 text-slate-500">
+                {(coverPreview || currentCover) ? <Image src={coverPreview || currentCover} alt="Genre cover preview" fill unoptimized sizes="64px" className="object-cover" /> : <ImageIcon className="h-5 w-5" aria-hidden="true" />}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-xs font-semibold text-slate-800">{cover?.name || (currentCover ? "Current cover image" : "Choose cover image")}</span>
+                <span className="mt-1 block text-[11px] text-slate-500">JPEG, PNG, WebP, GIF or AVIF · max 10 MB</span>
+              </span>
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={(event) => chooseCover(event.target.files?.[0] || null)} className="sr-only" />
+            </label>
+          </div>
+          <div className="mt-5 flex justify-end gap-2">
+            {editingId != null && <ActionButton type="button" onClick={clearForm}>Cancel</ActionButton>}
+            <ActionButton type="submit" variant="primary" disabled={saving}>{saving ? "Saving…" : editingId != null ? "Save changes" : "Create genre"}</ActionButton>
+          </div>
+          <p className="mt-4 border-t border-slate-100 pt-3 text-[11px] leading-5 text-slate-500">Cover images are uploaded to Cloudinary under MusicApp/Admin/Media/genres.</p>
+        </form>
+
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+            <div><h2 className="text-sm font-semibold text-slate-900">All genres</h2><p className="mt-1 text-xs text-slate-500">Cover art and descriptions used throughout the site</p></div>
+            <Music2 className="h-5 w-5 text-slate-400" aria-hidden="true" />
+          </div>
+          {loading ? <p className="px-5 py-10 text-center text-sm text-slate-500">Loading genres…</p> : genres.length ? (
+            <ul className="divide-y divide-slate-100">
+              {genres.map((genre) => (
+                <li key={genre.id ?? genre.name} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                  <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                    <Image src={genre.imageUrl || "/1.jpeg"} alt="" fill sizes="48px" className="object-cover" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-slate-900">{genre.name}</span>
+                    <span className="mt-0.5 block truncate text-xs text-slate-500">{genre.description || "No description"}</span>
+                  </span>
+                  <span className="flex shrink-0 gap-1">
+                    <ActionButton variant="quiet" aria-label={`Edit ${genre.name}`} onClick={() => editGenre(genre)}><Pencil className="h-4 w-4" aria-hidden="true" /></ActionButton>
+                    <ActionButton variant="quiet" aria-label={`Delete ${genre.name}`} onClick={() => deleteGenre(genre)}><Trash2 className="h-4 w-4 text-rose-600" aria-hidden="true" /></ActionButton>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="px-5 py-12 text-center text-sm text-slate-500">No genres yet. Create one to make it available for music uploads.</p>}
+        </section>
+      </div>
     </>
   )
 }
@@ -543,32 +716,56 @@ function NotificationsPage() {
   )
 }
 
-type DemoReport = { id: number; category: string; target: string; reporter: string; submitted: string; status: "Open" | "Resolved" | "Dismissed" }
-
 function ReportsPage() {
-  const [reports, setReports] = useState<DemoReport[]>([
-    { id: 1, category: "Copyright concern", target: "Glasshouse · Track", reporter: "Listener #1042", submitted: "Today · 10:14", status: "Open" },
-    { id: 2, category: "Harassment", target: "Comment on artist profile", reporter: "Listener #0876", submitted: "Today · 08:42", status: "Open" },
-    { id: 3, category: "Incorrect metadata", target: "Blue Hour · Track", reporter: "Listener #2231", submitted: "Yesterday", status: "Resolved" },
-  ])
-  const [filter, setFilter] = useState<DemoReport["status"] | "All">("Open")
-  const visibleReports = reports.filter((report) => filter === "All" || report.status === filter)
+  const [reports, setReports] = useState<PageResponse<SongReport>>({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 })
+  const [filter, setFilter] = useState<SongReport["status"] | "ALL">("OPEN")
+  const [page, setPage] = useState(0)
+  const [loadedKey, setLoadedKey] = useState("")
+  const loading = loadedKey !== `${filter}:${page}`
+  const [resolutionNotes, setResolutionNotes] = useState<Record<number, string>>({})
 
-  function resolve(id: number, status: DemoReport["status"]) {
-    setReports((current) => current.map((report) => report.id === id ? { ...report, status } : report))
-    toast.success(`Report ${status.toLowerCase()} in preview`)
+  const fetchReports = useCallback(
+    () => adminApi.songReports({ page, size: 20, status: filter }),
+    [page, filter],
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    fetchReports()
+      .then((result) => { if (!cancelled) setReports(result) })
+      .catch(() => { if (!cancelled) toast.error("Could not load song reports") })
+      .finally(() => { if (!cancelled) setLoadedKey(`${filter}:${page}`) })
+    return () => { cancelled = true }
+  }, [fetchReports, filter, page])
+
+  async function loadReports() {
+    try {
+      setReports(await fetchReports())
+      setLoadedKey(`${filter}:${page}`)
+    } catch {
+      toast.error("Could not reload song reports")
+    }
+  }
+
+  async function resolve(report: SongReport, status: "RESOLVED" | "DISMISSED") {
+    try {
+      await adminApi.resolveSongReport(report.id, { status, note: resolutionNotes[report.id] })
+      toast.success(status === "RESOLVED" ? "Report resolved" : "Report dismissed")
+      await loadReports()
+    } catch {
+      toast.error("Could not update song report")
+    }
   }
 
   return (
     <>
-      <SectionHeading eyebrow="Report management" title="User reports" description="Triage reports submitted by the community and track their resolution." action={<StatusTag tone="red">{reports.filter((report) => report.status === "Open").length} open reports</StatusTag>} />
-      <PreviewNotice />
+      <SectionHeading eyebrow="Report management" title="Song reports" description="Review reports submitted against public songs and record their resolution." action={<StatusTag tone="red">{filter === "OPEN" ? reports.totalElements : "Community reports"}</StatusTag>} />
       <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter reports">
-        {(["Open", "Resolved", "Dismissed", "All"] as const).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${filter === value ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{value}<span className="ml-1.5 text-xs opacity-70">{value === "All" ? reports.length : reports.filter((report) => report.status === value).length}</span></button>)}
+        {([["OPEN", "Open"], ["RESOLVED", "Resolved"], ["DISMISSED", "Dismissed"], ["ALL", "All"]] as const).map(([value, label]) => <button key={value} type="button" onClick={() => { setFilter(value); setPage(0) }} className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${filter === value ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{label}{filter === value && <span className="ml-1.5 text-xs opacity-70">{reports.totalElements}</span>}</button>)}
       </div>
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left"><caption className="sr-only">Reports submitted by users</caption><thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Report</th><th className="px-4 py-3">Reported item</th><th className="px-4 py-3">Submitted by</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr></thead><tbody>{visibleReports.map((report) => <tr key={report.id} className="border-t border-slate-100"><td className="px-5 py-4"><span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900"><Flag className="h-4 w-4 text-rose-500" aria-hidden="true" />{report.category}</span></td><td className="px-4 py-4 text-sm text-slate-600">{report.target}</td><td className="px-4 py-4 text-sm text-slate-600">{report.reporter}</td><td className="px-4 py-4 text-sm text-slate-500">{report.submitted}</td><td className="px-4 py-4"><StatusTag tone={report.status === "Open" ? "red" : report.status === "Resolved" ? "green" : "neutral"}>{report.status}</StatusTag></td><td className="px-5 py-4"><div className="flex justify-end gap-1">{report.status === "Open" ? <><ActionButton variant="quiet" title="Dismiss report" aria-label="Dismiss report" onClick={() => resolve(report.id, "Dismissed")}><X className="h-4 w-4" aria-hidden="true" /></ActionButton><ActionButton variant="primary" onClick={() => resolve(report.id, "Resolved")}><Check className="h-4 w-4" aria-hidden="true" />Resolve</ActionButton></> : <ActionButton variant="quiet" onClick={() => resolve(report.id, "Open")}><ArrowUpRight className="h-4 w-4" aria-hidden="true" />Reopen</ActionButton>}</div></td></tr>)}</tbody></table></div>
-        {visibleReports.length === 0 && <p className="px-5 py-12 text-center text-sm text-slate-500">No reports in this view.</p>}
+        {loading ? <p className="px-5 py-12 text-center text-sm text-slate-500">Loading song reports…</p> : reports.content.length ? <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left"><caption className="sr-only">Reports submitted against public songs</caption><thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Reason and details</th><th className="px-4 py-3">Song</th><th className="px-4 py-3">Reporter</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr></thead><tbody>{reports.content.map((report) => <tr key={report.id} className="border-t border-slate-100"><td className="max-w-[280px] px-5 py-4"><span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900"><Flag className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />{report.reason.replaceAll("_", " ")}</span>{report.description && <p className="mt-1 text-xs leading-5 text-slate-600">{report.description}</p>}{report.resolutionNote && <p className="mt-1 text-xs text-slate-500">Moderator note: {report.resolutionNote}</p>}</td><td className="px-4 py-4"><p className="text-sm font-semibold text-slate-800">{report.songTitle}</p><p className="mt-1 text-xs text-slate-500">by {report.uploaderName}</p></td><td className="px-4 py-4 text-sm text-slate-600">{report.reporterName}</td><td className="px-4 py-4 text-sm text-slate-500">{new Date(report.createdAt).toLocaleString()}</td><td className="px-4 py-4"><StatusTag tone={report.status === "OPEN" ? "red" : report.status === "RESOLVED" ? "green" : "neutral"}>{report.status}</StatusTag></td><td className="px-5 py-4">{report.status === "OPEN" ? <div className="flex min-w-44 flex-col items-end gap-2"><TextInput aria-label={`Moderator note for report ${report.id}`} maxLength={2000} value={resolutionNotes[report.id] || ""} onChange={(event) => setResolutionNotes((current) => ({ ...current, [report.id]: event.target.value }))} placeholder="Optional note" className="h-8 text-xs" /><div className="flex justify-end gap-1"><ActionButton variant="quiet" title="Dismiss report" aria-label="Dismiss report" onClick={() => resolve(report, "DISMISSED")}><X className="h-4 w-4" aria-hidden="true" /></ActionButton><ActionButton variant="primary" onClick={() => resolve(report, "RESOLVED")}><Check className="h-4 w-4" aria-hidden="true" />Resolve</ActionButton></div></div> : <span className="text-xs text-slate-500">Closed</span>}</td></tr>)}</tbody></table></div> : <p className="px-5 py-12 text-center text-sm text-slate-500">No song reports in this view.</p>}
+        <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3"><p className="text-xs text-slate-500">Page {reports.number + 1} of {Math.max(reports.totalPages, 1)}</p><div className="flex gap-2"><ActionButton disabled={page === 0 || loading} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</ActionButton><ActionButton disabled={page + 1 >= reports.totalPages || loading} onClick={() => setPage((current) => current + 1)}>Next</ActionButton></div></div>
       </section>
     </>
   )
@@ -654,6 +851,8 @@ export default function AdminManagementPages({ section }: { section: AdminSectio
       return <ModerationPage />
     case "banners":
       return <BannersPage />
+    case "genres":
+      return <GenresPage />
     case "media":
       return <MediaPage />
     case "settings":

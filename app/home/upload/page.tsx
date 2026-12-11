@@ -118,18 +118,19 @@ export default function UploadPage() {
       </div>
       <section className="relative w-full">
         <div className="px-8 pt-6 flex items-center justify-between">
-          <h1 className="text-white text-3xl font-bold">Your Uploads</h1>
+          <div><h1 className="text-white text-3xl font-bold">Your Uploads</h1><p className="mt-1 text-sm text-white/55">Track review status and public visibility</p></div>
           <button onClick={() => setOpenAdd(true)} className="inline-flex items-center justify-center rounded-3xl bg-white text-black px-4 py-2 text-sm shadow hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black/20"><PlusIcon className="w-5 h-5 mr-1" />Add music</button>
         </div>
       </section>
       <section className="w-full px-8 py-6">
         <div className="rounded-2xl bg-white/5 backdrop-blur border border-white/10 overflow-hidden">
-          <div className="grid grid-cols-[40px_1fr] md:grid-cols-[60px_2fr_1fr_120px_120px] px-4 py-3 text-white/70 text-xs">
+          <div className="grid grid-cols-[40px_1fr] md:grid-cols-[60px_2fr_1fr_120px_120px_100px] px-4 py-3 text-white/70 text-xs">
             <div>#</div>
             <div>Title</div>
             <div className="hidden md:block">Artist</div>
             <div className="hidden md:block text-right">Duration</div>
             <div className="hidden md:block text-right">Action</div>
+            <div className="hidden md:block text-right">Review</div>
           </div>
           {error && <div className="px-4 py-3 text-red-500 text-sm">{error}</div>}
           {loading ? (
@@ -137,7 +138,7 @@ export default function UploadPage() {
           ) : (
             <ul>
               {paged.map((t, i) => (
-                <li key={`${t.id ?? i}`} className="grid grid-cols-[40px_1fr] md:grid-cols-[60px_2fr_1fr_120px_120px] items-center gap-3 px-4 py-2 text-white/90 hover:bg-white/10 transition">
+                <li key={`${t.id ?? i}`} className="grid grid-cols-[40px_1fr] md:grid-cols-[60px_2fr_1fr_120px_120px_100px] items-center gap-3 px-4 py-2 text-white/90 hover:bg-white/10 transition">
                   <div className="text-white/60 text-sm">{(currentPage - 1) * PAGE_SIZE + i + 1}</div>
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="relative w-10 h-10 rounded-md overflow-hidden">
@@ -153,6 +154,9 @@ export default function UploadPage() {
                     </div>
                     <div className="min-w-0">
                       <div className="text-sm truncate">{t?.title || t?.songName || "Untitled"}</div>
+                      <div className="md:hidden text-[11px] text-white/65">{t.status === "ACTIVE" ? "Approved" : t.status === "DECLINED" ? "Declined" : "Pending review"} · {t.isPublic === false ? "Private" : "Public"}</div>
+                      {t.moderationReason && <div className="text-xs text-rose-300">Reason: {t.moderationReason.replaceAll("_", " ").toLowerCase()}</div>}
+                      {t.moderationNote && <div className="max-w-[360px] truncate text-xs text-rose-300" title={t.moderationNote}>Admin note: {t.moderationNote}</div>}
                       <div className="md:hidden text-white/60 text-xs truncate">{t?.artist?.name || "Unknown"}</div>
                     </div>
                   </div>
@@ -167,6 +171,7 @@ export default function UploadPage() {
                       Delete
                     </button>
                   </div>
+                  <div className="hidden md:flex justify-end"><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${t.status === "ACTIVE" ? "bg-emerald-400/15 text-emerald-300" : t.status === "DECLINED" ? "bg-rose-400/15 text-rose-300" : "bg-amber-400/15 text-amber-200"}`}>{t.status === "ACTIVE" ? "Approved" : t.status === "DECLINED" ? "Declined" : "Pending review"}</span></div>
                 </li>
               ))}
             </ul>
