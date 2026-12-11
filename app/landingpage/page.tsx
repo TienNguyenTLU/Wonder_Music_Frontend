@@ -5,8 +5,10 @@ import Membership from "../Components/membership";
 import TopBar from "../Components/topbar";
 import SearchBar from "../Components/search";
 import Footer from "../Components/footer";
+import UserThemeProvider from "../Components/UserThemeProvider";
 export default function Home() {
   return (
+    <UserThemeProvider>
     <main className="w-full overflow-hidden">
         <TopBar />
         <Carousel />
@@ -16,5 +18,6 @@ export default function Home() {
         <FeatureMusic />
         <Footer />
     </main>
+    </UserThemeProvider>
   )
 }

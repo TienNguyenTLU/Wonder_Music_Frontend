@@ -63,6 +63,8 @@ export const http = {
         axiosClient.post<T, T>(url, data, config),
     put: <T = void>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
         axiosClient.put<T, T>(url, data, config),
+    patch: <T = void>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+        axiosClient.patch<T, T>(url, data, config),
     delete: <T = void>(url: string, config?: AxiosRequestConfig) =>
         axiosClient.delete<T, T>(url, config),
 };
@@ -78,4 +80,75 @@ export const authApi = {
 
 export const userApi = {
     me: () => http.get<import('../types').UserProfile>('/api/user/me'),
+};
+
+export const notificationApi = {
+    inbox: (params: { page: number; size: number }) =>
+        http.get<import('../types').PageResponse<import('../types').UserNotification>>('/api/notifications/me', { params }),
+    unreadCount: () => http.get<{ count: number }>('/api/notifications/me/unread-count'),
+    markRead: (id: number) =>
+        http.patch<import('../types').UserNotification>(`/api/notifications/me/${id}/read`),
+};
+
+export const themeApi = {
+    userColors: () => http.get<import('../types').ThemeColor[]>('/api/config/theme'),
+};
+
+export const adminApi = {
+    users: (params: { page: number; size: number; sort: "name" | "created"; direction: "asc" | "desc"; role?: string; query?: string }) =>
+        http.get<import('../types').PageResponse<import('../types').AdminUser>>('/api/admin/users', { params }),
+    userProfile: (id: number) =>
+        http.get<import('../types').AdminUser>(`/api/admin/users/${id}`),
+    artistRequests: (status: "PENDING" | "APPROVED" | "DECLINED" | "ALL" = "PENDING") =>
+        http.get<import('../types').PageResponse<import('../types').ArtistRequest>>('/api/admin/artist-requests', { params: { status, size: 10 } }),
+    approveArtistRequest: (id: number) =>
+        http.post<import('../types').ArtistRequest>(`/api/admin/artist-requests/${id}/approve`),
+    declineArtistRequest: (id: number, reason: string) =>
+        http.post<import('../types').ArtistRequest>(`/api/admin/artist-requests/${id}/decline`, { reason }),
+    dashboard: (days = 7) =>
+        http.get<import('../types').AdminDashboard>('/api/admin/dashboard', { params: { days } }),
+    banners: () =>
+        http.get<import('../types').AdminBanner[]>('/api/admin/banners'),
+    createBanner: (payload: Pick<import('../types').AdminBanner, 'title' | 'eyebrow' | 'description' | 'buttonLabel' | 'placement' | 'targetUrl' | 'imageUrl' | 'imageFit' | 'imagePosition'>) =>
+        http.post<import('../types').AdminBanner>('/api/admin/banners', payload),
+    updateBanner: (id: number, payload: Pick<import('../types').AdminBanner, 'title' | 'eyebrow' | 'description' | 'buttonLabel' | 'placement' | 'targetUrl' | 'imageUrl' | 'imageFit' | 'imagePosition'>) =>
+        http.put<import('../types').AdminBanner>(`/api/admin/banners/${id}`, payload),
+    updateBannerStatus: (id: number, status: import('../types').AdminBanner['status']) =>
+        http.patch<import('../types').AdminBanner>(`/api/admin/banners/${id}/status`, undefined, { params: { status } }),
+    deleteBanner: (id: number) =>
+        http.delete<void>(`/api/admin/banners/${id}`),
+    languages: () =>
+        http.get<import('../types').SiteLanguage[]>('/api/admin/languages'),
+    createLanguage: (payload: import('../types').SiteLanguage) =>
+        http.post<import('../types').SiteLanguage>('/api/admin/languages', payload),
+    updateLanguage: (code: string, payload: import('../types').SiteLanguage) =>
+        http.put<import('../types').SiteLanguage>(`/api/admin/languages/${code}`, payload),
+    deleteLanguage: (code: string) =>
+        http.delete<void>(`/api/admin/languages/${code}`),
+    themeColors: () =>
+        http.get<import('../types').ThemeColor[]>('/api/admin/theme-colors'),
+    updateThemeColor: (colorKey: NonNullable<import('../types').ThemeColor['colorKey']>, payload: Pick<import('../types').ThemeColor, 'name' | 'hex'>) =>
+        http.put<import('../types').ThemeColor>(`/api/admin/theme-colors/${colorKey}`, payload),
+    createThemeColor: (payload: Pick<import('../types').ThemeColor, 'name' | 'hex'>) =>
+        http.post<import('../types').ThemeColor>('/api/admin/theme-colors', payload),
+    deleteThemeColor: (id: number) =>
+        http.delete<void>(`/api/admin/theme-colors/${id}`),
+    notifications: () =>
+        http.get<import('../types').NotificationCampaign[]>('/api/admin/notifications'),
+    sendNotification: (payload: Pick<import('../types').NotificationCampaign, 'title' | 'message' | 'audience'>) =>
+        http.post<import('../types').NotificationCampaign>('/api/admin/notifications', payload),
+    deleteNotification: (id: number) =>
+        http.delete<void>(`/api/admin/notifications/${id}`),
+    auditLogs: (params: { page: number; size: number }) =>
+        http.get<import('../types').PageResponse<import('../types').AdminAuditLog>>('/api/admin/audit-logs', { params }),
+    mediaImages: (params: { page: number; size: number }) =>
+        http.get<import('../types').PageResponse<import('../types').AdminMediaImage>>('/api/admin/media/images', { params }),
+    uploadMediaImage: (file: File, filename: string) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('filename', filename);
+        return http.post<import('../types').AdminMediaImage>('/api/admin/media/images', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+    },
 };

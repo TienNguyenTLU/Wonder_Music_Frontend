@@ -1,9 +1,12 @@
 'use client'
 import LoginPage from "../Components/loginpage"
+import UserThemeProvider from "../Components/UserThemeProvider"
 export default function Home() {
     return (
-    <main>
-        <LoginPage />
-    </main>
+    <UserThemeProvider>
+        <main>
+            <LoginPage />
+        </main>
+    </UserThemeProvider>
     )
 }

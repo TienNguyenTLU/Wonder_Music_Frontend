@@ -8,14 +8,7 @@ import Player from "../Components/player"
 import { ListPlus } from "lucide-react"
 import { toast } from "sonner"
 import type { Genre, Playlist, Song, Track } from "../types"
-
-const PALETTES: [string, string][] = [
-  ["#22c55e", "#14b8a6"],
-  ["#3b82f6", "#9333ea"],
-  ["#f59e0b", "#ef4444"],
-  ["#06b6d4", "#10b981"],
-  ["#8b5cf6", "#ec4899"],
-]
+import UserThemeProvider from "../Components/UserThemeProvider"
 
 function CategoryContent() {
   const searchParams = useSearchParams()
@@ -26,7 +19,6 @@ function CategoryContent() {
   const [autoPlay, setAutoPlay] = useState(false)
   const [playlists, setPlaylists] = useState<Playlist[]>([])
   const [selectingIndex, setSelectingIndex] = useState<number | null>(null)
-  const [bgColors, setBgColors] = useState<[string, string]>(PALETTES[0])
   const [sortAsc, setSortAsc] = useState(true)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -39,9 +31,6 @@ function CategoryContent() {
       .then((res) => {
         if (cancelled) return
         setHeader(res ?? null)
-        // Deterministic palette per genre: keeps render pure.
-        const idx = Math.abs(Number(idParam)) % PALETTES.length || 0
-        setBgColors(PALETTES[idx])
       })
       .catch(() => {})
     return () => { cancelled = true }
@@ -163,7 +152,7 @@ function CategoryContent() {
         <div className="flex-1 px-6 py-6">
           <div className="mb-6">
             <div className="rounded-3xl overflow-hidden border border-white/10">
-              <div className="relative h-60" style={{ background: `linear-gradient(90deg, ${bgColors[0]}, ${bgColors[1]})` }}>
+              <div className="relative h-60" style={{ background: "linear-gradient(90deg, var(--user-primary), color-mix(in srgb, var(--user-primary) 40%, var(--user-surface)))" }}>
                 <div className="absolute inset-0 bg-black/20" />
                 <div className="absolute left-5 bottom-5 flex items-center gap-4">
                   <div className="relative w-16 h-16 rounded-xl overflow-hidden ring-2 ring-white/20">
@@ -267,8 +256,10 @@ function CategoryContent() {
 
 export default function CategoryPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#121212] text-white p-8">Loading category...</div>}>
-      <CategoryContent />
-    </Suspense>
+    <UserThemeProvider>
+      <Suspense fallback={<div className="min-h-screen bg-[#121212] text-white p-8">Loading category...</div>}>
+        <CategoryContent />
+      </Suspense>
+    </UserThemeProvider>
   )
 }

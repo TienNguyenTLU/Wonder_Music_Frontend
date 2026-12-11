@@ -9,7 +9,7 @@ const homeLayoutStyle = {
 export default function Home() {
   return (
     <Protector>
-      <div className="min-h-screen bg-[#0b0908] text-[#f3f1ee]" style={homeLayoutStyle}>
+      <div className="min-h-screen bg-[var(--user-background)] text-[#f3f1ee]" style={homeLayoutStyle}>
         <HomeWorkspace />
       </div>
     </Protector>

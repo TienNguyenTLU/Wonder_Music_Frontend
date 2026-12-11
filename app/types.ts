@@ -92,6 +92,116 @@ export type UserProfile = {
   roles?: string[]
 }
 
+export type AdminUser = {
+  id: number
+  username?: string
+  email?: string
+  displayname?: string
+  avatarUrl?: string | null
+  status?: string
+  createdAt?: string
+  roles?: string[]
+}
+
+export type ArtistRequest = {
+  id: number
+  userId?: number
+  name?: string
+  email?: string
+  displayname?: string
+  bio?: string
+  status: "PENDING" | "APPROVED" | "DECLINED"
+  createdAt?: string
+}
+
+export type PageResponse<T> = {
+  content: T[]
+  totalPages: number
+  totalElements: number
+  number: number
+  size: number
+}
+
+export type AdminBanner = {
+  id: number
+  title: string
+  eyebrow?: string | null
+  description?: string | null
+  buttonLabel?: string | null
+  placement: string
+  targetUrl?: string | null
+  imageUrl?: string | null
+  imageFit?: "cover" | "contain"
+  imagePosition?: "center" | "top" | "bottom" | "left" | "right"
+  status: "DRAFT" | "LIVE" | "PAUSED"
+  createdAt: string
+  updatedAt: string
+}
+
+export type SiteLanguage = {
+  code: string
+  name: string
+  status: "PUBLISHED" | "DRAFT"
+}
+
+export type ThemeColor = {
+  id: number
+  name: string
+  hex: string
+  colorKey?: "PRIMARY" | "BACKGROUND" | "SURFACE" | null
+}
+
+export type UserNotification = {
+  id: number
+  title: string
+  message: string
+  read: boolean
+  createdAt: string
+}
+
+export type AdminAuditLog = {
+  id: number
+  actorId?: number | null
+  actorName: string
+  action: string
+  targetType?: string | null
+  targetId?: number | null
+  createdAt: string
+}
+
+export type AdminMediaImage = {
+  id: number
+  url: string
+  publicId: string
+  originalFilename?: string | null
+  format?: string | null
+  fileSizeBytes: number
+  createdAt: string
+}
+
+export type NotificationCampaign = {
+  id: number
+  title: string
+  message: string
+  audience: "ALL" | "LISTENERS" | "ARTISTS" | "ADMINS"
+  recipientCount: number
+  sentAt: string
+}
+
+export type AdminDashboard = {
+  rangeDays: number
+  totalUsers: number
+  newUsers: number
+  totalSongs: number
+  newSongs: number
+  plays: number
+  previousPlays: number
+  pendingSongs: number
+  pendingArtistRequests: number
+  openReports: number
+  activity: { date: string; uploads: number; plays: number }[]
+}
+
 export type Track = {
   src: string
   title: string

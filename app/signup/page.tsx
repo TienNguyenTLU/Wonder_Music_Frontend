@@ -1,9 +1,12 @@
 'use client'
 import SignUpPage from "../Components/signuppage"
+import UserThemeProvider from "../Components/UserThemeProvider"
 export default function Home() {
     return (
-    <main>
-        <SignUpPage />
-    </main>
+    <UserThemeProvider>
+        <main>
+            <SignUpPage />
+        </main>
+    </UserThemeProvider>
     )
 };
