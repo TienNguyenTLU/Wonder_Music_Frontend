@@ -2,21 +2,24 @@
 
 import Link from "next/link"
 import Image from "next/image"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import {
+  ChevronDown,
   Disc3,
   Home,
-  LayoutDashboard,
   LogOut,
   Mic2,
   Music2,
   Plus,
+  Clock3,
+  Compass,
+  Settings,
   UploadCloud,
+  UserRound,
 } from "lucide-react"
 import AddPlaylistModal from "./AddPlaylistModal"
 import { http, userApi } from "../axios/axios"
-import { hasAdminRole } from "../lib/auth"
 import type { Playlist } from "../types"
 
 type SidebarProps = {
@@ -26,7 +29,6 @@ type SidebarProps = {
   playlists?: Playlist[]
   playlistsError?: string
   onPlaylistsChange?: () => void
-  isAdmin?: boolean
   adminMode?: boolean
 }
 
@@ -37,14 +39,9 @@ const navigation = [
   { href: "/home/upload", label: "Upload", icon: UploadCloud },
 ]
 
-const adminNavigation = { href: "/admin", label: "Admin", icon: LayoutDashboard }
-
-const quotes = [
-  "Music speaks what cannot be expressed.",
-  "Where words fail, music speaks.",
-  "Feel the rhythm, live the moment.",
-  "Playlist of memories, soundtrack of life.",
-  "Turn up the volume on your story.",
+const browseNavigation = [
+  { href: "/category", label: "Genres", icon: Compass },
+  { href: "/home/music/newest", label: "New releases", icon: Clock3 },
 ]
 
 export default function Sidebar({
@@ -54,25 +51,21 @@ export default function Sidebar({
   playlists: sharedPlaylists,
   playlistsError = "",
   onPlaylistsChange,
-  isAdmin,
   adminMode = false,
 }: SidebarProps) {
   const [fallbackName, setFallbackName] = useState("Wonder User")
-  const [fallbackAvatar, setFallbackAvatar] = useState("/a1.jpeg")
+  const [fallbackAvatar, setFallbackAvatar] = useState("/avatar-default.svg")
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [openAdd, setOpenAdd] = useState(false)
   const [fallbackPlaylists, setFallbackPlaylists] = useState<Playlist[]>([])
   const [fallbackPlaylistsError, setFallbackPlaylistsError] = useState("")
-  const [fallbackIsAdmin, setFallbackIsAdmin] = useState(false)
+  const profileMenuRef = useRef<HTMLDivElement>(null)
+  const profileMenuButtonRef = useRef<HTMLButtonElement>(null)
   const pathname = usePathname()
   const router = useRouter()
-  const quote = quotes[pathname.length % quotes.length]
   const name = displayName ?? fallbackName
   const avatar = avatarUrl ?? fallbackAvatar
   const playlists = sharedPlaylists ?? fallbackPlaylists
-  const showAdminNavigation = isAdmin ?? fallbackIsAdmin
-  const visibleNavigation = showAdminNavigation
-    ? [...navigation, adminNavigation]
-    : navigation
   const activePlaylistsError = sharedPlaylists === undefined ? fallbackPlaylistsError : playlistsError
 
   const loadPlaylists = useCallback(() => {
@@ -90,10 +83,27 @@ export default function Sidebar({
       .then((data) => {
         if (data?.displayname) setFallbackName(data.displayname)
         if (data?.avatarUrl) setFallbackAvatar(data.avatarUrl)
-        setFallbackIsAdmin(hasAdminRole(data?.roles))
       })
       .catch(() => {})
   }, [displayName, avatarUrl])
+
+  useEffect(() => {
+    if (!profileMenuOpen) return
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!profileMenuRef.current?.contains(event.target as Node)) setProfileMenuOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      setProfileMenuOpen(false)
+      profileMenuButtonRef.current?.focus()
+    }
+    document.addEventListener("pointerdown", closeOnOutsideClick)
+    document.addEventListener("keydown", closeOnEscape)
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick)
+      document.removeEventListener("keydown", closeOnEscape)
+    }
+  }, [profileMenuOpen])
 
   useEffect(() => {
     if (adminMode || sharedPlaylists !== undefined) return
@@ -102,7 +112,7 @@ export default function Sidebar({
 
   function logout() {
     localStorage.removeItem("accessToken")
-    router.push("/login")
+    router.replace("/login")
   }
 
   return (
@@ -117,7 +127,7 @@ export default function Sidebar({
       </Link>
 
       <nav className="flex items-center gap-0.5 sm:gap-1 lg:flex-col lg:items-stretch lg:gap-1" aria-label="Main navigation">
-        {visibleNavigation.map(({ href, label, icon: Icon }) => {
+        {navigation.map(({ href, label, icon: Icon }) => {
           const active = href === "/home"
             ? pathname === href
             : pathname === href || pathname.startsWith(`${href}/`)
@@ -143,16 +153,28 @@ export default function Sidebar({
         })}
       </nav>
 
-      <div className="hidden items-center gap-3 border-t border-white/[0.08] pt-6 lg:flex">
-        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-white/10">
-          <Image src={avatar} alt="" fill sizes="44px" className="object-cover" />
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-white">{name}</p>
-          <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/45">{quote}</p>
-          {profileError && <p role="status" className="mt-1 text-xs text-orange-300">{profileError}</p>}
-        </div>
-      </div>
+      {!adminMode && (
+        <nav className="hidden lg:flex lg:flex-col lg:gap-1" aria-label="Browse music">
+          <h2 className="mb-1 px-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-white/40">Discover</h2>
+          {browseNavigation.map(({ href, label, icon: Icon }) => {
+            const active = pathname === href || pathname.startsWith(`${href}/`)
+            return (
+              <Link
+                key={href}
+                href={href}
+                prefetch
+                aria-current={active ? "page" : undefined}
+                className={`flex h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42] ${
+                  active ? "bg-white/[0.08] text-white" : "text-white/55 hover:bg-white/[0.05] hover:text-white"
+                }`}
+              >
+                <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                {label}
+              </Link>
+            )
+          })}
+        </nav>
+      )}
 
       {adminMode ? (
         <div className="hidden min-h-0 flex-1 flex-col gap-2 lg:flex">
@@ -233,16 +255,63 @@ export default function Sidebar({
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={logout}
-        aria-label="Log out"
-        title="Log out"
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white/55 transition hover:bg-white/[0.07] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42] lg:mt-auto lg:h-11 lg:w-full lg:justify-start lg:gap-3 lg:px-3.5"
-      >
-        <LogOut size={18} aria-hidden="true" />
-        <span className="hidden text-sm font-medium lg:inline">Log out</span>
-      </button>
+      <div ref={profileMenuRef} className="relative z-50 shrink-0 lg:mt-auto">
+        <button
+          ref={profileMenuButtonRef}
+          type="button"
+          aria-label={`Account menu for ${name}`}
+          aria-haspopup="true"
+          aria-expanded={profileMenuOpen}
+          aria-controls="user-account-menu"
+          onClick={() => setProfileMenuOpen((open) => !open)}
+          className="flex h-10 w-10 items-center justify-center rounded-full text-left transition hover:bg-white/[0.07] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f16b42] lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:rounded-xl lg:border-t lg:border-white/[0.08] lg:pt-6"
+        >
+          <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-white/10 lg:h-11 lg:w-11">
+            <Image src={avatar} alt="" fill sizes="44px" className="object-cover" />
+          </span>
+          <span className="hidden min-w-0 lg:block">
+            <span className="block truncate text-sm font-semibold text-white">{name}</span>
+            <span className="mt-1 flex items-center gap-1 text-xs text-white/45">
+              <UserRound size={12} aria-hidden="true" />
+              Account
+            </span>
+            {profileError && <span role="status" className="mt-1 block text-xs text-orange-300">{profileError}</span>}
+          </span>
+          <ChevronDown size={16} className="ml-auto hidden shrink-0 text-white/45 lg:block" aria-hidden="true" />
+        </button>
+        {profileMenuOpen && (
+          <nav
+            id="user-account-menu"
+            aria-label="Account menu"
+            className="absolute right-0 top-[calc(100%+0.5rem)] w-56 rounded-xl border border-white/10 bg-[#17120f] p-1.5 shadow-2xl lg:bottom-[calc(100%+0.5rem)] lg:top-auto"
+          >
+            <Link
+              href="/home/settings"
+              onClick={() => setProfileMenuOpen(false)}
+              className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-white/75 transition hover:bg-white/[0.07] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+            >
+              <Settings size={17} aria-hidden="true" />
+              Settings
+            </Link>
+            <Link
+              href="/home/profile"
+              onClick={() => setProfileMenuOpen(false)}
+              className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-white/75 transition hover:bg-white/[0.07] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+            >
+              <UserRound size={17} aria-hidden="true" />
+              Profile Settings
+            </Link>
+            <button
+              type="button"
+              onClick={logout}
+              className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-white/75 transition hover:bg-white/[0.07] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+            >
+              <LogOut size={17} aria-hidden="true" />
+              Logout
+            </button>
+          </nav>
+        )}
+      </div>
 
       {!adminMode && (
         <AddPlaylistModal

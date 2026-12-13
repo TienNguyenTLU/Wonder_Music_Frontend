@@ -1,10 +1,10 @@
 "use client"
 
-import Image from "next/image"
 import Link from "next/link"
 import { memo, useEffect, useState } from "react"
 import { ArrowUpRight } from "lucide-react"
 import { http } from "../../axios/axios"
+import { genreGradient } from "../../lib/genreGradient.mjs"
 import { subscribeToAdminLiveUpdates } from "../../lib/adminLiveUpdates"
 import { getErrorMessage } from "../../lib/errors"
 import type { Genre } from "../../types"
@@ -63,25 +63,15 @@ function HomeCategories() {
         <p className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-5 py-8 text-sm text-white/50">Genres will appear here once they’re available.</p>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {categories.slice(0, 10).map((category, index) => (
+          {categories.slice(0, 10).map((category) => (
             <Link
               key={category.id ?? category.name}
               href={`/category?id=${encodeURIComponent(String(category.id ?? ""))}`}
               prefetch={false}
-              className="group relative isolate aspect-[1.25] overflow-hidden rounded-2xl bg-[#17120f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f16b42]"
+              style={{ background: genreGradient(category.name) }}
+              className="group flex aspect-[1.25] items-end overflow-hidden rounded-2xl p-4 transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f16b42] motion-reduce:transform-none"
             >
-              <Image
-                src={category.imageUrl || "/1.jpeg"}
-                alt=""
-                fill
-                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                className="object-cover transition duration-500 group-hover:scale-105 motion-reduce:transition-none"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/5" />
-              <span className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-black/25 text-xs font-medium text-white/80 backdrop-blur">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <span className="absolute inset-x-4 bottom-4 text-base font-semibold tracking-tight text-white sm:text-lg">
+              <span className="text-base font-semibold tracking-tight text-white sm:text-lg">
                 {category.name}
               </span>
             </Link>

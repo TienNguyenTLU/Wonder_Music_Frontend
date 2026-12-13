@@ -15,7 +15,6 @@ export type Genre = {
   id?: Id
   name: string
   description?: string | null
-  imageUrl?: string | null
 }
 
 export type UserRef = {
@@ -92,6 +91,8 @@ export type UserProfile = {
   email?: string
   displayname?: string
   avatarUrl?: string | null
+  backgroundUrl?: string | null
+  bio?: string | null
   roles?: string[]
 }
 

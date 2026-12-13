@@ -27,6 +27,7 @@ import {
 import { toast } from "sonner"
 import { adminApi } from "../axios/axios"
 import { getErrorMessage } from "../lib/errors"
+import { genreGradient } from "../lib/genreGradient.mjs"
 import { publishAdminLiveUpdate } from "../lib/adminLiveUpdates"
 import MediaImageLibrary from "./MediaImageLibrary"
 import type { AdminBanner, AdminDashboard, AdminUser, ArtistRequest, Genre, NotificationCampaign, PageResponse, SiteLanguage, SongReport, SongReview, ThemeColor } from "../types"
@@ -414,9 +415,6 @@ function GenresPage() {
   const [editingId, setEditingId] = useState<Genre["id"] | null>(null)
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
-  const [cover, setCover] = useState<File | null>(null)
-  const [coverPreview, setCoverPreview] = useState("")
-  const [currentCover, setCurrentCover] = useState("")
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -428,22 +426,10 @@ function GenresPage() {
     return () => { cancelled = true }
   }, [])
 
-  useEffect(() => () => {
-    if (coverPreview) URL.revokeObjectURL(coverPreview)
-  }, [coverPreview])
-
-  function chooseCover(file: File | null) {
-    setCover(file)
-    setCoverPreview(file ? URL.createObjectURL(file) : "")
-  }
-
   function clearForm() {
     setEditingId(null)
     setName("")
     setDescription("")
-    setCover(null)
-    setCoverPreview("")
-    setCurrentCover("")
     setError("")
   }
 
@@ -452,29 +438,21 @@ function GenresPage() {
     setEditingId(genre.id)
     setName(genre.name)
     setDescription(genre.description || "")
-    setCover(null)
-    setCoverPreview("")
-    setCurrentCover(genre.imageUrl || "")
     setError("")
   }
 
   async function saveGenre(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!cover && (editingId == null || !currentCover)) {
-      setError("Choose a cover image for this genre.")
-      return
-    }
     setSaving(true)
     setError("")
     try {
       const payload = { name: name.trim(), description: description.trim() }
       if (editingId != null) {
-        const updated = await adminApi.updateGenre(editingId, { ...payload, image: cover || undefined })
+        const updated = await adminApi.updateGenre(editingId, payload)
         setGenres((current) => current.map((genre) => genre.id === updated.id ? updated : genre).sort((a, b) => a.name.localeCompare(b.name)))
         toast.success("Genre updated")
       } else {
-        if (!cover) throw new Error("Choose a cover image for this genre.")
-        const created = await adminApi.createGenre({ ...payload, image: cover })
+        const created = await adminApi.createGenre(payload)
         setGenres((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)))
         toast.success("Genre created")
       }
@@ -504,7 +482,7 @@ function GenresPage() {
 
   return (
     <>
-      <SectionHeading eyebrow="Content management" title="Genres" description="Manage the categories and cover artwork shown across the music experience." action={<StatusTag tone="blue">{genres.length} genres</StatusTag>} />
+      <SectionHeading eyebrow="Content management" title="Genres" description="Manage genre names and descriptions. The music experience styles each genre with a generated gradient." action={<StatusTag tone="blue">{genres.length} genres</StatusTag>} />
       {error && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]">
         <form onSubmit={saveGenre} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -518,41 +496,24 @@ function GenresPage() {
           <label className="mt-4 block text-xs font-semibold text-slate-700">Description <span className="font-normal text-slate-400">Optional</span>
             <textarea maxLength={1000} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe this genre" className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#e9633b] focus:ring-2 focus:ring-[#e9633b]/15" />
           </label>
-          <div className="mt-4">
-            <p className="mb-1.5 text-xs font-semibold text-slate-700">Cover image {editingId != null && <span className="font-normal text-slate-400">Optional when editing</span>}</p>
-            <label className="flex min-h-[92px] cursor-pointer items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 transition hover:border-[#e9633b] hover:bg-slate-100">
-              <span className="relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-200 text-slate-500">
-                {(coverPreview || currentCover) ? <Image src={coverPreview || currentCover} alt="Genre cover preview" fill unoptimized sizes="64px" className="object-cover" /> : <ImageIcon className="h-5 w-5" aria-hidden="true" />}
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-xs font-semibold text-slate-800">{cover?.name || (currentCover ? "Current cover image" : "Choose cover image")}</span>
-                <span className="mt-1 block text-[11px] text-slate-500">JPEG, PNG, WebP, GIF or AVIF · max 10 MB</span>
-              </span>
-              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={(event) => chooseCover(event.target.files?.[0] || null)} className="sr-only" />
-            </label>
-          </div>
           <div className="mt-5 flex justify-end gap-2">
             {editingId != null && <ActionButton type="button" onClick={clearForm}>Cancel</ActionButton>}
             <ActionButton type="submit" variant="primary" disabled={saving}>{saving ? "Saving…" : editingId != null ? "Save changes" : "Create genre"}</ActionButton>
           </div>
-          <p className="mt-4 border-t border-slate-100 pt-3 text-[11px] leading-5 text-slate-500">Cover images are uploaded to Cloudinary under MusicApp/Admin/Media/genres.</p>
         </form>
 
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-            <div><h2 className="text-sm font-semibold text-slate-900">All genres</h2><p className="mt-1 text-xs text-slate-500">Cover art and descriptions used throughout the site</p></div>
+            <div><h2 className="text-sm font-semibold text-slate-900">All genres</h2><p className="mt-1 text-xs text-slate-500">Genre names available for music uploads</p></div>
             <Music2 className="h-5 w-5 text-slate-400" aria-hidden="true" />
           </div>
           {loading ? <p className="px-5 py-10 text-center text-sm text-slate-500">Loading genres…</p> : genres.length ? (
             <ul className="divide-y divide-slate-100">
               {genres.map((genre) => (
                 <li key={genre.id ?? genre.name} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-                  <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-slate-100">
-                    <Image src={genre.imageUrl || "/1.jpeg"} alt="" fill sizes="48px" className="object-cover" />
-                  </span>
+                  <span className="h-10 w-10 shrink-0 rounded-lg" aria-hidden="true" style={{ background: genreGradient(genre.name) }} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-slate-900">{genre.name}</span>
-                    <span className="mt-0.5 block truncate text-xs text-slate-500">{genre.description || "No description"}</span>
                   </span>
                   <span className="flex shrink-0 gap-1">
                     <ActionButton variant="quiet" aria-label={`Edit ${genre.name}`} onClick={() => editGenre(genre)}><Pencil className="h-4 w-4" aria-hidden="true" /></ActionButton>

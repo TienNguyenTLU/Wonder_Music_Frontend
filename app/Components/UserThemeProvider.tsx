@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { toast } from "sonner"
 import { themeApi } from "../axios/axios"
+import { APPEARANCE_STORAGE_KEY, parseAppearancePreferences, type AppearancePreferences } from "../lib/appearancePreferences.mjs"
 import { subscribeToAdminLiveUpdates } from "../lib/adminLiveUpdates"
 import type { ThemeColor } from "../types"
 
@@ -18,8 +19,46 @@ type ThemeVariables = CSSProperties & {
   "--user-surface": string
 }
 
+type UserAppearanceContextValue = AppearancePreferences & {
+  primaryColor: string
+  updateAccentColor: (accentColor: string | null) => void
+  updateColorMode: (colorMode: AppearancePreferences["colorMode"]) => void
+}
+
+const UserAppearanceContext = createContext<UserAppearanceContextValue | null>(null)
+const APPEARANCE_CHANGE_EVENT = "wondermusic:appearance-change"
+
+function subscribeToAppearance(listener: () => void) {
+  window.addEventListener(APPEARANCE_CHANGE_EVENT, listener)
+  window.addEventListener("storage", listener)
+  return () => {
+    window.removeEventListener(APPEARANCE_CHANGE_EVENT, listener)
+    window.removeEventListener("storage", listener)
+  }
+}
+
+function getAppearanceSnapshot() {
+  return localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? ""
+}
+
+function getServerAppearanceSnapshot() {
+  return ""
+}
+
+export function useUserAppearance() {
+  const appearance = useContext(UserAppearanceContext)
+  if (!appearance) throw new Error("useUserAppearance must be used within UserThemeProvider")
+  return appearance
+}
+
 export default function UserThemeProvider({ children }: { children: ReactNode }) {
   const [colors, setColors] = useState(defaultColors)
+  const appearanceSnapshot = useSyncExternalStore(
+    subscribeToAppearance,
+    getAppearanceSnapshot,
+    getServerAppearanceSnapshot,
+  )
+  const appearance = parseAppearancePreferences(appearanceSnapshot)
 
   useEffect(() => {
     let cancelled = false
@@ -67,11 +106,39 @@ export default function UserThemeProvider({ children }: { children: ReactNode })
     }
   }, [])
 
-  const style: ThemeVariables = {
-    "--user-primary": colors.PRIMARY,
-    "--user-background": colors.BACKGROUND,
-    "--user-surface": colors.SURFACE,
+  function saveAppearance(next: AppearancePreferences) {
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(next))
+    window.dispatchEvent(new Event(APPEARANCE_CHANGE_EVENT))
   }
 
-  return <div className="user-theme min-h-screen" style={style}>{children}</div>
+  function updateAccentColor(accentColor: string | null) {
+    if (accentColor !== null && !/^#[0-9a-f]{6}$/i.test(accentColor)) {
+      throw new Error("Choose a valid six-digit hex color")
+    }
+    saveAppearance({ ...appearance, accentColor })
+  }
+
+  function updateColorMode(colorMode: AppearancePreferences["colorMode"]) {
+    saveAppearance({ ...appearance, colorMode })
+  }
+
+  const style: ThemeVariables = {
+    "--user-primary": appearance.accentColor ?? colors.PRIMARY,
+    "--user-background": appearance.colorMode === "light" ? "#f5f2ee" : colors.BACKGROUND,
+    "--user-surface": appearance.colorMode === "light" ? "#ffffff" : colors.SURFACE,
+  }
+  const contextValue: UserAppearanceContextValue = {
+    ...appearance,
+    primaryColor: appearance.accentColor ?? colors.PRIMARY,
+    updateAccentColor,
+    updateColorMode,
+  }
+
+  return (
+    <UserAppearanceContext.Provider value={contextValue}>
+      <div className="user-theme min-h-screen" data-color-mode={appearance.colorMode} style={style}>
+        {children}
+      </div>
+    </UserAppearanceContext.Provider>
+  )
 }

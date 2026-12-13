@@ -73,7 +73,7 @@ function HomeArtists() {
             >
               <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full bg-[#17120f] ring-1 ring-white/10">
                 <Image
-                  src={artist.avatarUrl || "/a1.jpeg"}
+                  src={artist.avatarUrl || "/avatar-default.svg"}
                   alt=""
                   fill
                   sizes="56px"

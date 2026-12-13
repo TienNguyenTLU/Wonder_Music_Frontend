@@ -147,7 +147,7 @@ export default function ArtistDetail() {
           <div className="w-1/3 h-full p-8 border-r border-white/10 flex flex-col items-center text-center gap-6 sticky top-0 overflow-y-auto custom-scrollbar">
               <div className="relative w-64 h-64 rounded-full overflow-hidden shadow-2xl ring-4 ring-white/10 shrink-0">
                   <Image
-                      src={artist.avatarUrl || "/1.jpeg"}
+                      src={artist.avatarUrl || "/avatar-default.svg"}
                       alt={artist.name}
                       fill
                       sizes="256px"

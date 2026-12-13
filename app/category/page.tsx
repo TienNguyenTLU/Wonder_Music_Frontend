@@ -5,6 +5,7 @@ import Image from "next/image"
 import { http } from "../axios/axios"
 import Sidebar from "../Components/sidebar"
 import Player from "../Components/player"
+import { genreGradient } from "../lib/genreGradient.mjs"
 import { subscribeToAdminLiveUpdates } from "../lib/adminLiveUpdates"
 import { ListPlus } from "lucide-react"
 import { toast } from "sonner"
@@ -152,7 +153,6 @@ function CategoryContent() {
   }
 
   const headerName = header?.name || idParam || 'Genre'
-  const genreCover = header?.imageUrl || '/1.jpeg'
 
   return (
     <div className="min-h-screen bg-[#121212] text-white">
@@ -161,16 +161,11 @@ function CategoryContent() {
         <div className="flex-1 px-6 py-6">
           <div className="mb-6">
             <div className="rounded-3xl overflow-hidden border border-white/10">
-              <div className="relative h-60" style={{ background: "linear-gradient(90deg, var(--user-primary), color-mix(in srgb, var(--user-primary) 40%, var(--user-surface)))" }}>
-                <div className="absolute inset-0 bg-black/20" />
-                <div className="absolute left-5 bottom-5 flex items-center gap-4">
-                  <div className="relative w-16 h-16 rounded-xl overflow-hidden ring-2 ring-white/20">
-                    <Image src={genreCover} alt={headerName} fill sizes="64px" className="object-cover" />
-                  </div>
-                  <div>
-                    <div className="text-xl font-semibold">{headerName}</div>
-                    <div className="text-white/70 text-xs">{displaySongs.length} songs</div>
-                  </div>
+              <div className="relative flex h-60 items-end p-6 sm:p-8" style={{ background: genreGradient(headerName) }}>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent" />
+                <div className="relative">
+                  <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{headerName}</h1>
+                  <p className="mt-2 text-sm text-white/75">{displaySongs.length} songs</p>
                 </div>
               </div>
             </div>

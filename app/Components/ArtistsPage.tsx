@@ -69,7 +69,7 @@ export default function ArtistsPage() {
           >
             <div className="relative w-32 h-32 rounded-full overflow-hidden shadow-lg group-hover:scale-105 transition duration-300">
               <Image
-                src={artist.avatarUrl || "/1.jpeg"}
+                src={artist.avatarUrl || "/avatar-default.svg"}
                 alt={artist.name}
                 fill
                 sizes="128px"

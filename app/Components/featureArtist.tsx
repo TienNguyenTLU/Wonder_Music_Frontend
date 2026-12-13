@@ -6,7 +6,6 @@ import 'swiper/css/navigation'
 import Image from 'next/image'
 
 const artistNames = ['The Fat Rat', 'Charlie Puth', 'The Weeknd', 'Shawn Mendes', 'Max Ozao', 'Alan Walker']
-const avatars = ['/a1.jpeg', '/a2.jpg', '/a3.jpg', '/a4.jpg', '/a5.jpg', '/a6.jpg']
 
 export default function FeatureArtist() {
   return (
@@ -26,13 +25,13 @@ export default function FeatureArtist() {
           spaceBetween={16}
           breakpoints={{ 640: { slidesPerView: 3, spaceBetween: 20 }, 1024: { slidesPerView: 6, spaceBetween: 24 } }}
         >
-          {avatars.map((src, i) => (
+          {artistNames.map((name, i) => (
             <SwiperSlide key={i}>
               <div className="group flex flex-col items-center">
                 <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-white/8">
-                  <Image src={src} alt={artistNames[i]} fill className="object-cover transition-transform duration-500 group-hover:scale-[1.02]" />
+                  <Image src="/avatar-default.svg" alt={name} fill className="object-cover transition-transform duration-500 group-hover:scale-[1.02]" />
                 </div>
-                <div className="mt-3 text-sm font-medium text-white">{artistNames[i]}</div>
+                <div className="mt-3 text-sm font-medium text-white">{name}</div>
               </div>
             </SwiperSlide>
           ))}

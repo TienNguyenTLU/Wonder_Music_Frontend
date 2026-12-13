@@ -183,6 +183,45 @@ body {
   background-color: color-mix(in srgb, var(--user-surface) 85%, white) !important;
 }
 
+.user-theme[data-color-mode="light"] {
+  color-scheme: light;
+}
+
+.user-theme[data-color-mode="light"] [class~="text-white"] {
+  color: #211e1a !important;
+}
+
+.user-theme[data-color-mode="light"] [class*="text-white/"],
+.user-theme[data-color-mode="light"] [class~="text-[#f3f1ee]"],
+.user-theme[data-color-mode="light"] [class~="text-[#f4f1ec]"] {
+  color: #625c55 !important;
+}
+
+.user-theme[data-color-mode="light"] [class*="border-white/"] {
+  border-color: rgb(63 53 44 / 15%) !important;
+}
+
+.user-theme[data-color-mode="light"] [class*="bg-white/"] {
+  background-color: rgb(63 53 44 / 4%) !important;
+}
+
+.user-theme[data-color-mode="light"] [class*="bg-black/"] {
+  background-color: rgb(63 53 44 / 5%) !important;
+}
+
+.user-theme[data-color-mode="light"] input::placeholder,
+.user-theme[data-color-mode="light"] textarea::placeholder {
+  color: #8a837b !important;
+}
+
+.user-theme[data-color-mode="light"] .profile-preview [class~="text-white"] {
+  color: #fff !important;
+}
+
+.user-theme[data-color-mode="light"] .profile-preview [class*="text-white/"] {
+  color: rgb(255 255 255 / 84%) !important;
+}
+
 html {
   scroll-behavior: smooth;
 }

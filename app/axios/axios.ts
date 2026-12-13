@@ -80,6 +80,15 @@ export const authApi = {
 
 export const userApi = {
     me: () => http.get<import('../types').UserProfile>('/api/user/me'),
+    updateProfile: (payload: Pick<import('../types').UserProfile, 'email' | 'displayname' | 'bio'>, avatar?: File, background?: File) => {
+        const formData = new FormData();
+        formData.append('user', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+        if (avatar) formData.append('file', avatar);
+        if (background) formData.append('backgroundFile', background);
+        return http.put<import('../types').UserProfile>('/api/user/update', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+    },
 };
 
 export const notificationApi = {
@@ -143,24 +152,10 @@ export const adminApi = {
         http.delete<void>(`/api/admin/banners/${id}`),
     genres: () =>
         http.get<import('../types').Genre[]>('/api/genres'),
-    createGenre: (payload: { name: string; description: string; image: File }) => {
-        const formData = new FormData();
-        formData.append('name', payload.name);
-        formData.append('description', payload.description);
-        formData.append('image', payload.image);
-        return http.post<import('../types').Genre>('/api/genres', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        });
-    },
-    updateGenre: (id: import('../types').Id, payload: { name: string; description: string; image?: File }) => {
-        const formData = new FormData();
-        formData.append('name', payload.name);
-        formData.append('description', payload.description);
-        if (payload.image) formData.append('image', payload.image);
-        return http.put<import('../types').Genre>(`/api/genres/${id}`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        });
-    },
+    createGenre: (payload: { name: string; description: string }) =>
+        http.post<import('../types').Genre>('/api/genres', payload),
+    updateGenre: (id: import('../types').Id, payload: { name: string; description: string }) =>
+        http.put<import('../types').Genre>(`/api/genres/${id}`, payload),
     deleteGenre: (id: import('../types').Id) =>
         http.delete<void>(`/api/genres/${id}`),
     languages: () =>

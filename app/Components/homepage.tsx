@@ -3,7 +3,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ArrowLeft, ArrowRight, Bell, Headphones, Play, UploadCloud } from "lucide-react"
+import { ArrowLeft, ArrowRight, Bell, Clock3, Compass, Headphones, Mic2, Play, UploadCloud, UserRound } from "lucide-react"
 import { toast } from "sonner"
 import HomeCategories from "./sections/HomeCategories"
 import HomePlaylists from "./sections/HomePlaylists"
@@ -156,6 +156,14 @@ export default function Homepage({ playlists, playlistsLoading, playlistsError }
               </h1>
             </div>
             <div className="flex items-center gap-2">
+            <Link
+              href="/home/profile"
+              aria-label="Manage your profile"
+              title="Profile settings"
+              className="grid h-11 w-11 place-items-center rounded-xl border border-white/[0.12] text-white/75 transition hover:border-[var(--user-primary)]/50 hover:text-[var(--user-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--user-primary)]"
+            >
+              <UserRound size={18} aria-hidden="true" />
+            </Link>
             <div className="relative">
               <button type="button" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`} aria-expanded={inboxOpen} onClick={() => { setInboxOpen((open) => !open); setHasNewNotification(false) }} className="relative grid h-11 w-11 place-items-center rounded-xl border border-white/[0.12] text-white/80 hover:border-[var(--user-primary)]/50 hover:text-[var(--user-primary)]">
                 <Bell size={18} aria-hidden="true" />
@@ -244,16 +252,46 @@ export default function Homepage({ playlists, playlistsLoading, playlistsError }
             </div>
           </section>
 
+          <section aria-labelledby="home-explore-heading" className="mb-12">
+            <div className="mb-4">
+              <p className="mb-1.5 text-xs font-semibold tracking-wide text-[#ff815c]">A good next step</p>
+              <h2 id="home-explore-heading" className="text-xl font-semibold tracking-tight text-white sm:text-2xl">Explore Wonder Music</h2>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                { href: "/home/music/newest", label: "New releases", detail: "Hear the latest uploads", icon: Clock3 },
+                { href: "/category", label: "Browse genres", detail: "Find a sound for your mood", icon: Compass },
+                { href: "/home/artists", label: "Meet artists", detail: "Discover the people behind the music", icon: Mic2 },
+              ].map(({ href, label, detail, icon: Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  prefetch
+                  className="group flex min-h-24 items-center gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 transition hover:border-[var(--user-primary)]/35 hover:bg-white/[0.055] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--user-primary)]"
+                >
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--user-primary)]/10 text-[var(--user-primary)]">
+                    <Icon size={20} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-white">{label}</span>
+                    <span className="mt-1 block text-xs text-white/50">{detail}</span>
+                  </span>
+                  <ArrowRight className="ml-auto shrink-0 text-white/35 transition group-hover:translate-x-0.5 group-hover:text-[var(--user-primary)]" size={17} aria-hidden="true" />
+                </Link>
+              ))}
+            </div>
+          </section>
+
           <div className="space-y-12 sm:space-y-14 lg:space-y-16">
-            <HomeCategories />
             <HomeSongs onPlay={playSongs} />
+            <HomeCategories />
+            <HomeFeaturedPlaylists />
+            <HomeArtists />
             <HomePlaylists
               playlists={playlists}
               loading={playlistsLoading}
               error={playlistsError}
             />
-            <HomeFeaturedPlaylists />
-            <HomeArtists />
           </div>
         </div>
       </main>
