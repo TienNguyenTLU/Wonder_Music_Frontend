@@ -100,7 +100,7 @@ export const notificationApi = {
 };
 
 export const themeApi = {
-    userColors: () => http.get<import('../types').ThemeColor[]>('/api/config/theme'),
+    userColors: () => http.get<import('../types').PageResponse<import('../types').ThemeColor>>('/api/config/theme', { params: { page: 0, size: 20 } }),
 };
 
 export const songApi = {
@@ -140,8 +140,8 @@ export const adminApi = {
         http.patch<import('../types').SongReport>(`/api/admin/reports/songs/${id}`, payload),
     dashboard: (days = 7) =>
         http.get<import('../types').AdminDashboard>('/api/admin/dashboard', { params: { days } }),
-    banners: () =>
-        http.get<import('../types').AdminBanner[]>('/api/admin/banners'),
+    banners: (params: { page: number; size: number } = { page: 0, size: 100 }) =>
+        http.get<import('../types').PageResponse<import('../types').AdminBanner>>('/api/admin/banners', { params }),
     createBanner: (payload: Pick<import('../types').AdminBanner, 'title' | 'eyebrow' | 'description' | 'buttonLabel' | 'placement' | 'targetUrl' | 'imageUrl' | 'imageFit' | 'imagePosition'>) =>
         http.post<import('../types').AdminBanner>('/api/admin/banners', payload),
     updateBanner: (id: number, payload: Pick<import('../types').AdminBanner, 'title' | 'eyebrow' | 'description' | 'buttonLabel' | 'placement' | 'targetUrl' | 'imageUrl' | 'imageFit' | 'imagePosition'>) =>
@@ -150,32 +150,32 @@ export const adminApi = {
         http.patch<import('../types').AdminBanner>(`/api/admin/banners/${id}/status`, undefined, { params: { status } }),
     deleteBanner: (id: number) =>
         http.delete<void>(`/api/admin/banners/${id}`),
-    genres: () =>
-        http.get<import('../types').Genre[]>('/api/genres'),
+    genres: (params: { page: number; size: number } = { page: 0, size: 100 }) =>
+        http.get<import('../types').PageResponse<import('../types').Genre>>('/api/genres', { params }),
     createGenre: (payload: { name: string; description: string }) =>
         http.post<import('../types').Genre>('/api/genres', payload),
     updateGenre: (id: import('../types').Id, payload: { name: string; description: string }) =>
         http.put<import('../types').Genre>(`/api/genres/${id}`, payload),
     deleteGenre: (id: import('../types').Id) =>
         http.delete<void>(`/api/genres/${id}`),
-    languages: () =>
-        http.get<import('../types').SiteLanguage[]>('/api/admin/languages'),
+    languages: (params: { page: number; size: number } = { page: 0, size: 100 }) =>
+        http.get<import('../types').PageResponse<import('../types').SiteLanguage>>('/api/admin/languages', { params }),
     createLanguage: (payload: import('../types').SiteLanguage) =>
         http.post<import('../types').SiteLanguage>('/api/admin/languages', payload),
     updateLanguage: (code: string, payload: import('../types').SiteLanguage) =>
         http.put<import('../types').SiteLanguage>(`/api/admin/languages/${code}`, payload),
     deleteLanguage: (code: string) =>
         http.delete<void>(`/api/admin/languages/${code}`),
-    themeColors: () =>
-        http.get<import('../types').ThemeColor[]>('/api/admin/theme-colors'),
+    themeColors: (params: { page: number; size: number } = { page: 0, size: 100 }) =>
+        http.get<import('../types').PageResponse<import('../types').ThemeColor>>('/api/admin/theme-colors', { params }),
     updateThemeColor: (colorKey: NonNullable<import('../types').ThemeColor['colorKey']>, payload: Pick<import('../types').ThemeColor, 'name' | 'hex'>) =>
         http.put<import('../types').ThemeColor>(`/api/admin/theme-colors/${colorKey}`, payload),
     createThemeColor: (payload: Pick<import('../types').ThemeColor, 'name' | 'hex'>) =>
         http.post<import('../types').ThemeColor>('/api/admin/theme-colors', payload),
     deleteThemeColor: (id: number) =>
         http.delete<void>(`/api/admin/theme-colors/${id}`),
-    notifications: () =>
-        http.get<import('../types').NotificationCampaign[]>('/api/admin/notifications'),
+    notifications: (params: { page: number; size: number } = { page: 0, size: 100 }) =>
+        http.get<import('../types').PageResponse<import('../types').NotificationCampaign>>('/api/admin/notifications', { params }),
     sendNotification: (payload: Pick<import('../types').NotificationCampaign, 'title' | 'message' | 'audience'>) =>
         http.post<import('../types').NotificationCampaign>('/api/admin/notifications', payload),
     deleteNotification: (id: number) =>

@@ -1,17 +1,15 @@
 "use client"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import Image from "next/image"
 import { Poppins } from "next/font/google"
 import { http } from "../../axios/axios"
-import Sidebar from "../../Components/sidebar"
 import Player from "../../Components/player"
 import { toast } from "sonner"
 import AddSongModal from "../../Components/AddSongModal"
 import { jwtDecode } from "jwt-decode"
-import Protector from "@/app/Components/Protector"
 import { PlusIcon } from "lucide-react"
 import { getErrorMessage } from "../../lib/errors"
-import type { Song, Track } from "../../types"
+import type { PageResponse, Song, Track } from "../../types"
 
 const poppins = Poppins({ subsets: ["latin"], weight: ["400", "600", "700"] })
 const PAGE_SIZE = 10
@@ -31,7 +29,9 @@ export default function UploadPage() {
   const [songs, setSongs] = useState<Song[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [reloadKey, setReloadKey] = useState(0)
   const [playToken, setPlayToken] = useState(0)
   const [queue, setQueue] = useState<Track[]>([])
   const [openAdd, setOpenAdd] = useState(false)
@@ -42,31 +42,26 @@ export default function UploadPage() {
   }
 
   // Shared fetch: no setState, so it is safe to call from an effect.
-  const fetchSongs = useCallback(async (): Promise<Song[]> => {
+  const fetchSongs = useCallback(async (pageNumber: number): Promise<PageResponse<Song>> => {
     const username = getUsername()
     if (!username) throw new Error("You need to sign in again")
-    const list = await http.get<Song[]>(`/api/songs/user/${encodeURIComponent(username)}`)
-    return Array.isArray(list) ? list : []
+    return http.get<PageResponse<Song>>(`/api/songs/user/${encodeURIComponent(username)}`, {
+      params: { page: pageNumber, size: PAGE_SIZE },
+    })
   }, [])
 
-  // Used by event handlers (create/delete/reload buttons).
-  const loadSongs = useCallback(async () => {
-    try {
-      setSongs(await fetchSongs())
-      setError("")
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, "Failed to load your songs"))
-    } finally {
-      setLoading(false)
-    }
-  }, [fetchSongs])
+  const loadSongs = useCallback(() => {
+    setLoading(true)
+    setReloadKey((key) => key + 1)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
-    fetchSongs()
-      .then((list) => {
+    fetchSongs(page)
+      .then((response) => {
         if (cancelled) return
-        setSongs(list)
+        setSongs(response.content)
+        setTotalPages(Math.max(1, response.totalPages))
         setError("")
       })
       .catch((err: unknown) => {
@@ -76,14 +71,7 @@ export default function UploadPage() {
         if (!cancelled) setLoading(false)
       })
     return () => { cancelled = true }
-  }, [fetchSongs])
-
-  const totalPages = useMemo(() => Math.max(1, Math.ceil(songs.length / PAGE_SIZE)), [songs.length])
-  const currentPage = Math.min(page, totalPages)
-  const paged = useMemo(
-    () => songs.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
-    [songs, currentPage]
-  )
+  }, [fetchSongs, page, reloadKey])
 
   function startPlay(list: Song[], startIndex = 0) {
     const mapped: Track[] = list.map((s) => ({
@@ -103,19 +91,17 @@ export default function UploadPage() {
     try {
       await http.delete(`/api/songs/${id}`)
       toast.success("Deleted")
-      await loadSongs()
+      if (songs.length === 1 && page > 0) setPage((current) => current - 1)
+      else loadSongs()
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, "Delete failed"))
     }
   }
 
   return (
-    <Protector>
-        <AddSongModal open={openAdd} onOpenChange={setOpenAdd} onCreated={loadSongs} />
+    <>
+      <AddSongModal open={openAdd} onOpenChange={setOpenAdd} onCreated={loadSongs} />
     <main className={`${poppins.className} w-full min-h-screen pb-28 pl-[280px]`}>
-      <div className="fixed top-0 left-0 h-full w-[280px]">
-        <Sidebar />
-      </div>
       <section className="relative w-full">
         <div className="px-8 pt-6 flex items-center justify-between">
           <div><h1 className="text-white text-3xl font-bold">Your Uploads</h1><p className="mt-1 text-sm text-white/55">Track review status and public visibility</p></div>
@@ -137,15 +123,15 @@ export default function UploadPage() {
             <div className="px-4 py-6 text-white/70 text-sm">Loading...</div>
           ) : (
             <ul>
-              {paged.map((t, i) => (
+              {songs.map((t, i) => (
                 <li key={`${t.id ?? i}`} className="grid grid-cols-[40px_1fr] md:grid-cols-[60px_2fr_1fr_120px_120px_100px] items-center gap-3 px-4 py-2 text-white/90 hover:bg-white/10 transition">
-                  <div className="text-white/60 text-sm">{(currentPage - 1) * PAGE_SIZE + i + 1}</div>
+                  <div className="text-white/60 text-sm">{page * PAGE_SIZE + i + 1}</div>
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="relative w-10 h-10 rounded-md overflow-hidden">
                       <Image src={safeSrc(t?.coverUrl || t?.songCoverUrl)} alt={t?.title || t?.songName || "Untitled"} fill sizes="40px" className="object-cover" />
                       <button
                         type="button"
-                        onClick={() => startPlay(paged, i)}
+                        onClick={() => startPlay(songs, i)}
                         className="absolute bottom-1 right-1 rounded-full bg-white text-black p-1 shadow"
                         aria-label="Play"
                       >
@@ -180,17 +166,17 @@ export default function UploadPage() {
         <div className="mt-4 flex items-center justify-end gap-2 px-4">
           <button
             type="button"
-            disabled={currentPage <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page <= 0}
+            onClick={() => { setLoading(true); setPage((p) => Math.max(0, p - 1)) }}
             className="inline-flex items-center justify-center rounded-2xl bg-white text-black px-3 py-1.5 text-sm shadow disabled:opacity-50"
           >
             Prev
           </button>
-          <div className="text-white/80 text-sm">Page {currentPage} / {totalPages}</div>
+          <div className="text-white/80 text-sm">Page {page + 1} / {totalPages}</div>
           <button
             type="button"
-            disabled={currentPage >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page + 1 >= totalPages}
+            onClick={() => { setLoading(true); setPage((p) => Math.min(totalPages - 1, p + 1)) }}
             className="inline-flex items-center justify-center rounded-2xl bg-white text-black px-3 py-1.5 text-sm shadow disabled:opacity-50"
           >
             Next
@@ -200,6 +186,6 @@ export default function UploadPage() {
 
       <Player key={playToken} queue={queue} autoPlay={true} offsetLeft={280} />
     </main>
-    </Protector>
+    </>
   )
 }

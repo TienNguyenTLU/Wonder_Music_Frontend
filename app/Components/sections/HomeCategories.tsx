@@ -7,7 +7,7 @@ import { http } from "../../axios/axios"
 import { genreGradient } from "../../lib/genreGradient.mjs"
 import { subscribeToAdminLiveUpdates } from "../../lib/adminLiveUpdates"
 import { getErrorMessage } from "../../lib/errors"
-import type { Genre } from "../../types"
+import type { Genre, PageResponse } from "../../types"
 
 function HomeCategories() {
   const [categories, setCategories] = useState<Genre[]>([])
@@ -17,10 +17,10 @@ function HomeCategories() {
   useEffect(() => {
     let cancelled = false
     const refresh = () => {
-      http.get<Genre[]>("/api/genres")
-        .then((data) => {
+      http.get<PageResponse<Genre>>("/api/genres", { params: { page: 0, size: 100 } })
+        .then((response) => {
           if (cancelled) return
-          setCategories(Array.isArray(data) ? data : [])
+          setCategories(response.content)
           setError("")
         })
         .catch((err: unknown) => {

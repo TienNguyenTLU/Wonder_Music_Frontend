@@ -20,7 +20,8 @@ import {
 } from "lucide-react"
 import AddPlaylistModal from "./AddPlaylistModal"
 import { http, userApi } from "../axios/axios"
-import type { Playlist } from "../types"
+import { publishAdminLiveUpdate } from "../lib/adminLiveUpdates"
+import type { PageResponse, Playlist } from "../types"
 
 type SidebarProps = {
   displayName?: string
@@ -69,13 +70,18 @@ export default function Sidebar({
   const activePlaylistsError = sharedPlaylists === undefined ? fallbackPlaylistsError : playlistsError
 
   const loadPlaylists = useCallback(() => {
-    http.get<Playlist[]>("/api/playlists/me")
+    http.get<PageResponse<Playlist>>("/api/playlists/me", { params: { page: 0, size: 100 } })
       .then((data) => {
-        setFallbackPlaylists(Array.isArray(data) ? data : [])
+        setFallbackPlaylists(data.content)
         setFallbackPlaylistsError("")
       })
       .catch(() => setFallbackPlaylistsError("Your playlists could not be loaded."))
   }, [])
+
+  const refreshPlaylists = useCallback(() => {
+    loadPlaylists()
+    publishAdminLiveUpdate("playlists")
+  }, [loadPlaylists])
 
   useEffect(() => {
     if (displayName !== undefined && avatarUrl !== undefined) return
@@ -317,7 +323,7 @@ export default function Sidebar({
         <AddPlaylistModal
           open={openAdd}
           onOpenChange={setOpenAdd}
-          onCreated={onPlaylistsChange ?? loadPlaylists}
+          onCreated={onPlaylistsChange ?? refreshPlaylists}
         />
       )}
     </aside>

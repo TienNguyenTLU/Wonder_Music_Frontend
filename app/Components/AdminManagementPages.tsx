@@ -312,7 +312,7 @@ function BannersPage() {
   const [draft, setDraft] = useState<BannerDraft>(emptyDraft)
 
   useEffect(() => {
-    adminApi.banners().then(setBanners).catch(() => toast.error("Could not load banners"))
+    adminApi.banners().then((response) => setBanners(response.content)).catch(() => toast.error("Could not load banners"))
   }, [])
 
   function openCreateForm() {
@@ -420,7 +420,7 @@ function GenresPage() {
   useEffect(() => {
     let cancelled = false
     adminApi.genres()
-      .then((result) => { if (!cancelled) setGenres(result) })
+      .then((response) => { if (!cancelled) setGenres(response.content) })
       .catch(() => { if (!cancelled) setError("Genres could not be loaded.") })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
@@ -536,7 +536,7 @@ function SettingsPage() {
 
   useEffect(() => {
     Promise.all([adminApi.languages(), adminApi.themeColors()])
-      .then(([nextLanguages, nextColors]) => { setLanguages(nextLanguages); setColors(nextColors) })
+      .then(([nextLanguages, nextColors]) => { setLanguages(nextLanguages.content); setColors(nextColors.content) })
       .catch(() => toast.error("Could not load web configuration"))
   }, [])
 
@@ -626,7 +626,7 @@ function NotificationsPage() {
   const [audience, setAudience] = useState<NotificationCampaign["audience"]>("ALL")
 
   useEffect(() => {
-    adminApi.notifications().then(setNotices).catch(() => toast.error("Could not load notifications"))
+    adminApi.notifications().then((response) => setNotices(response.content)).catch(() => toast.error("Could not load notifications"))
   }, [])
 
   async function sendNotice(event: FormEvent<HTMLFormElement>) {

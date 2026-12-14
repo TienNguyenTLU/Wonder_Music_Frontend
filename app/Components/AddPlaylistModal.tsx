@@ -9,7 +9,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { http } from "../axios/axios"
 import { getErrorMessage } from "../lib/errors"
 import { toast } from "sonner"
-import { useRouter } from "next/navigation"
 
 type Props = {
   open: boolean
@@ -47,7 +46,6 @@ type FormValues = z.infer<typeof schema>
 
 export default function AddPlaylistModal({ open, onOpenChange, onCreated }: Props) {
   const [submitting, setSubmitting] = useState(false)
-  const router = useRouter()
 
   const {
     register,
@@ -88,7 +86,6 @@ export default function AddPlaylistModal({ open, onOpenChange, onCreated }: Prop
       toast.success("Playlist created")
       reset()
       onOpenChange(false)
-      router.refresh()
       onCreated?.()
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, "Failed to create playlist"))

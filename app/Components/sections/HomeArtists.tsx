@@ -6,7 +6,7 @@ import { memo, useEffect, useState } from "react"
 import { ArrowRight } from "lucide-react"
 import { http } from "../../axios/axios"
 import { getErrorMessage } from "../../lib/errors"
-import type { Artist } from "../../types"
+import type { Artist, PageResponse } from "../../types"
 
 function HomeArtists() {
   const [artists, setArtists] = useState<Artist[]>([])
@@ -15,10 +15,10 @@ function HomeArtists() {
 
   useEffect(() => {
     let cancelled = false
-    http.get<Artist[]>("/api/artists")
-      .then((data) => {
+    http.get<PageResponse<Artist>>("/api/artists", { params: { page: 0, size: 4 } })
+      .then((response) => {
         if (cancelled) return
-        setArtists(Array.isArray(data) ? data : [])
+        setArtists(response.content)
         setError("")
       })
       .catch((err: unknown) => {

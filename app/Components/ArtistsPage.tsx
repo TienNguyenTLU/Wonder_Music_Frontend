@@ -5,20 +5,27 @@ import Image from "next/image"
 import { http } from "../axios/axios"
 import Link from "next/link"
 import { Search } from "lucide-react"
-import type { Artist } from "../types"
+import PaginationControls from "./PaginationControls"
+import type { Artist, PageResponse } from "../types"
 
 export default function ArtistsPage() {
   const [artists, setArtists] = useState<Artist[]>([])
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
   const [search, setSearch] = useState("")
   const [sortAsc, setSortAsc] = useState(true)
 
   useEffect(() => {
     let cancelled = false
-    http.get<Artist[]>("/api/artists").then((res) => {
-      if (!cancelled) setArtists(Array.isArray(res) ? res : [])
-    }).catch(() => {})
+    http.get<PageResponse<Artist>>("/api/artists", { params: { page, size: 20 } })
+      .then((response) => {
+        if (cancelled) return
+        setArtists(response.content)
+        setTotalPages(response.totalPages)
+      })
+      .catch(() => {})
     return () => { cancelled = true }
-  }, [])
+  }, [page])
 
   const filtered = useMemo(() => {
     let list = [...artists]
@@ -47,12 +54,12 @@ export default function ArtistsPage() {
               type="text"
               placeholder="Search artists..."
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={e => { setSearch(e.target.value); setPage(0) }}
               className="bg-white/10 border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-white/30 transition w-64"
             />
           </div>
           <button
-            onClick={() => setSortAsc(!sortAsc)}
+            onClick={() => { setSortAsc(!sortAsc); setPage(0) }}
             className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-sm transition"
           >
             Sort: {sortAsc ? "A-Z" : "Z-A"}
@@ -83,6 +90,7 @@ export default function ArtistsPage() {
           </Link>
         ))}
       </div>
+      <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
     </div>
   )
 }

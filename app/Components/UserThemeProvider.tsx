@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { themeApi } from "../axios/axios"
 import { APPEARANCE_STORAGE_KEY, parseAppearancePreferences, type AppearancePreferences } from "../lib/appearancePreferences.mjs"
 import { subscribeToAdminLiveUpdates } from "../lib/adminLiveUpdates"
-import type { ThemeColor } from "../types"
+import type { PageResponse, ThemeColor } from "../types"
 
 const defaultColors = {
   PRIMARY: "#F16B42",
@@ -68,10 +68,10 @@ export default function UserThemeProvider({ children }: { children: ReactNode })
       if (cancelled || loading || document.hidden) return
       loading = true
       themeApi.userColors()
-        .then((items: ThemeColor[]) => {
+        .then((response: PageResponse<ThemeColor>) => {
           if (cancelled) return
           setColors((current) => {
-            const next = items.reduce((colors, item) => {
+            const next = response.content.reduce((colors, item) => {
               if (item.colorKey) colors[item.colorKey] = item.hex
               return colors
             }, { ...current })

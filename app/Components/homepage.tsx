@@ -13,7 +13,7 @@ import HomeFeaturedPlaylists from "./sections/HomeFeaturedPlaylists"
 import Player from "./player"
 import { http, notificationApi } from "../axios/axios"
 import { subscribeToAdminLiveUpdates } from "../lib/adminLiveUpdates"
-import type { AdminBanner, Playlist, Song, Track, UserNotification } from "../types"
+import type { AdminBanner, PageResponse, Playlist, Song, Track, UserNotification } from "../types"
 
 type HomepageProps = {
   playlists: Playlist[]
@@ -37,9 +37,9 @@ export default function Homepage({ playlists, playlistsLoading, playlistsError }
 
   useEffect(() => {
     let cancelled = false
-    http.get<AdminBanner[]>("/api/banners/active")
-      .then((banners) => {
-        if (!cancelled) setFeaturedBanners(banners.filter((banner) => banner.placement === "Homepage · Featured"))
+    http.get<PageResponse<AdminBanner>>("/api/banners/active", { params: { page: 0, size: 10 } })
+      .then((response) => {
+        if (!cancelled) setFeaturedBanners(response.content.filter((banner) => banner.placement === "Homepage · Featured"))
       })
       .catch(() => {
         if (!cancelled) {

@@ -4,13 +4,10 @@ import { useCallback, useEffect, useState } from "react"
 import { useParams } from "next/navigation"
 import Image from "next/image"
 import { http } from "../../../axios/axios"
-import Sidebar from "../../../Components/sidebar"
 import Player from "../../../Components/player"
-import Protector from "../../../Components/Protector"
 import { toast } from "sonner"
-import { jwtDecode } from "jwt-decode"
 import { getErrorMessage } from "../../../lib/errors"
-import type { Artist, Follow, Song, Track } from "../../../types"
+import type { Artist, Follow, PageResponse, Song, Track } from "../../../types"
 
 export default function ArtistDetail() {
   const params = useParams()
@@ -19,39 +16,28 @@ export default function ArtistDetail() {
   const [songs, setSongs] = useState<Song[]>([])
   const [queue, setQueue] = useState<Track[]>([])
   const [autoPlay, setAutoPlay] = useState(false)
-  const [userId] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null
-    const token = localStorage.getItem("accessToken")
-    if (!token) return null
-    try {
-      const decoded = jwtDecode<{ jti?: string; sub?: string }>(token)
-      return decoded.jti || decoded.sub || null
-    } catch {
-      return null
-    }
-  })
+  const [isAuthenticated] = useState(() =>
+    typeof window !== "undefined" && Boolean(localStorage.getItem("accessToken"))
+  )
   const [followerCount, setFollowerCount] = useState(0)
   const [isFollowing, setIsFollowing] = useState(false)
   const [playToken, setPlayToken] = useState(0)
 
   const fetchFollowers = useCallback(() => {
     if (!id) return
-    http.get<Follow[]>(`/api/follows/artist/${id}`)
-      .then((list) => {
-        setFollowerCount(Array.isArray(list) ? list.length : 0)
+    http.get<PageResponse<Follow>>(`/api/follows/artist/${id}`, { params: { page: 0, size: 1 } })
+      .then((response) => {
+        setFollowerCount(response.totalElements)
       })
       .catch(() => setFollowerCount(0))
   }, [id])
 
   const checkIfFollowing = useCallback(() => {
-    if (!id || !userId) return
-    http.get<Follow[]>(`/api/follows/artist/${id}`)
-      .then((list) => {
-        const safe = Array.isArray(list) ? list : []
-        setIsFollowing(safe.some((f) => String(f.user?.id) === String(userId)))
-      })
+    if (!id || !isAuthenticated) return
+    http.get<boolean>(`/api/follows/artist/${id}/me`)
+      .then(setIsFollowing)
       .catch(() => setIsFollowing(false))
-  }, [id, userId])
+  }, [id, isAuthenticated])
 
   useEffect(() => {
     if (!id) return
@@ -59,8 +45,8 @@ export default function ArtistDetail() {
     http.get<Artist>(`/api/artists/${id}`)
       .then((res) => { if (!cancelled) setArtist(res ?? null) })
       .catch(() => {})
-    http.get<Song[]>(`/api/songs/artist/${id}`)
-      .then((res) => { if (!cancelled) setSongs(Array.isArray(res) ? res : []) })
+    http.get<PageResponse<Song>>(`/api/songs/artist/${id}`, { params: { page: 0, size: 100 } })
+      .then((response) => { if (!cancelled) setSongs(response.content) })
       .catch(() => {})
     fetchFollowers()
     return () => { cancelled = true }
@@ -96,26 +82,17 @@ export default function ArtistDetail() {
   }
 
   async function handleFollow() {
-    if (!userId) {
+    if (!isAuthenticated) {
       toast.error("Please login to follow")
       return
     }
     try {
       if (isFollowing) {
-        // Backend deletes by follow id, so look it up first.
-        const follows = await http.get<Follow[]>(`/api/follows/artist/${id}`)
-        const mine = (Array.isArray(follows) ? follows : []).find(
-          (f) => String(f.user?.id) === String(userId)
-        )
-        if (!mine?.id) {
-          toast.error("Could not find your follow record")
-          return
-        }
-        await http.delete(`/api/follows/${mine.id}`)
+        await http.delete(`/api/follows/artist/${id}/me`)
         toast.success("Unfollowed artist successfully")
         setIsFollowing(false)
       } else {
-        await http.post("/api/follows", { userId, artistId: id })
+        await http.post("/api/follows", { artistId: id })
         toast.success("Followed artist successfully")
         setIsFollowing(true)
       }
@@ -127,21 +104,14 @@ export default function ArtistDetail() {
 
   if (!artist) {
     return (
-      <Protector>
-        <div className="w-full min-h-screen bg-[#121212] text-white pl-[280px] flex items-center justify-center">
-          <p className="text-white/60">Loading artist...</p>
-        </div>
-      </Protector>
+      <div className="w-full min-h-screen bg-[#121212] text-white pl-[280px] flex items-center justify-center">
+        <p className="text-white/60">Loading artist...</p>
+      </div>
     )
   }
 
   return (
-    <Protector>
-      <div className="w-full min-h-screen bg-[#121212] text-white pl-[280px] pb-28">
-        <div className="fixed top-0 left-0 h-full w-[280px]">
-          <Sidebar />
-        </div>
-
+    <div className="w-full min-h-screen bg-[#121212] text-white pl-[280px] pb-28">
         <div className="flex h-[calc(100vh-112px)]">
           {/* Left Panel: Artist Info */}
           <div className="w-1/3 h-full p-8 border-r border-white/10 flex flex-col items-center text-center gap-6 sticky top-0 overflow-y-auto custom-scrollbar">
@@ -222,7 +192,6 @@ export default function ArtistDetail() {
         </div>
 
         <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
-      </div>
-    </Protector>
+    </div>
   )
 }

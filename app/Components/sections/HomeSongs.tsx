@@ -6,7 +6,7 @@ import { memo, useEffect, useState } from "react"
 import { ArrowRight, Play } from "lucide-react"
 import { http } from "../../axios/axios"
 import { getErrorMessage } from "../../lib/errors"
-import type { Song } from "../../types"
+import type { PageResponse, Song } from "../../types"
 
 type HomeSongsProps = {
   onPlay: (songs: Song[], index: number) => void
@@ -19,10 +19,10 @@ function HomeSongs({ onPlay }: HomeSongsProps) {
 
   useEffect(() => {
     let cancelled = false
-    http.get<Song[]>("/api/songs")
-      .then((data) => {
+    http.get<PageResponse<Song>>("/api/songs", { params: { page: 0, size: 12 } })
+      .then((response) => {
         if (cancelled) return
-        setSongs(Array.isArray(data) ? data : [])
+        setSongs(response.content)
         setError("")
       })
       .catch((err: unknown) => {

@@ -11,7 +11,7 @@ import { getErrorMessage } from "../lib/errors"
 import { subscribeToAdminLiveUpdates } from "../lib/adminLiveUpdates"
 import { songUploadSchema, type SongUploadFormValues } from "../lib/songUploadValidation"
 import { toast } from "sonner"
-import type { Genre } from "../types"
+import type { Genre, PageResponse } from "../types"
 
 type Props = {
   open: boolean
@@ -40,10 +40,10 @@ export default function AddSongModal({ open, onOpenChange, onCreated }: Props) {
   useEffect(() => {
     let cancelled = false
     const refreshGenres = () => {
-      http.get<Genre[]>("/api/genres")
-        .then((result) => {
+      http.get<PageResponse<Genre>>("/api/genres", { params: { page: 0, size: 100 } })
+        .then((response) => {
           if (cancelled) return
-          setGenres(Array.isArray(result) ? result : [])
+          setGenres(response.content)
           setGenreError("")
         })
         .catch((error: unknown) => {

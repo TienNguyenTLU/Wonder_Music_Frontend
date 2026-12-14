@@ -3,8 +3,6 @@
 import Link from "next/link"
 import { useState, type CSSProperties } from "react"
 import { ArrowLeft, Check, Languages, Moon, Sun } from "lucide-react"
-import Sidebar from "../../Components/sidebar"
-import Protector from "../../Components/Protector"
 import { useUserAppearance } from "../../Components/UserThemeProvider"
 
 const settingsLayoutStyle = {
@@ -25,9 +23,7 @@ export default function UserSettingsPage() {
   }
 
   return (
-    <Protector>
-      <div className="min-h-screen bg-[var(--user-background)] text-[#f3f1ee]" style={settingsLayoutStyle}>
-        <Sidebar />
+    <div className="min-h-screen bg-[var(--user-background)] text-[#f3f1ee]" style={settingsLayoutStyle}>
         <main className="min-w-0 px-4 pb-20 pt-[92px] sm:px-7 lg:ml-[var(--sidebar-width)] lg:px-10 lg:pb-12 lg:pt-10">
           <div className="mx-auto max-w-4xl">
             <Link href="/home" className="mb-6 inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-medium text-white/60 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--user-primary)]">
@@ -134,7 +130,6 @@ export default function UserSettingsPage() {
             </div>
           </div>
         </main>
-      </div>
-    </Protector>
+    </div>
   )
 }

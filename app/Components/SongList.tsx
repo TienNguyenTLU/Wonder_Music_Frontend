@@ -7,7 +7,8 @@ import { Search, Clock, ListPlus, Play, Flag, X } from "lucide-react"
 import AddToPlaylistModal from "./AddToPlaylistModal"
 import { toast } from "sonner"
 import Player from "./player"
-import type { Song, Track } from "../types"
+import PaginationControls from "./PaginationControls"
+import type { PageResponse, Song, Track } from "../types"
 import { getErrorMessage } from "../lib/errors"
 
 type Props = {
@@ -21,6 +22,8 @@ type ReportReason = "COPYRIGHT" | "INAPPROPRIATE" | "SPAM" | "OTHER"
 
 export default function SongList({ title, endpoint = "/api/songs", defaultSort = "newest", songs: initialSongs }: Props) {
   const [songs, setSongs] = useState<Song[]>(initialSongs ?? [])
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
   const [search, setSearch] = useState("")
   const [sortType, setSortType] = useState<"az" | "za" | "newest">(defaultSort)
   const [queue, setQueue] = useState<Track[]>([])
@@ -36,11 +39,16 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
   useEffect(() => {
     if (initialSongs) return
     let cancelled = false
-    http.get<Song[]>(endpoint)
-      .then((res) => { if (!cancelled) setSongs(Array.isArray(res) ? res : []) })
+    http.get<PageResponse<Song>>(endpoint, { params: { page, size: 20 } })
+      .then((response) => {
+        if (!cancelled) {
+          setSongs(response.content)
+          setTotalPages(response.totalPages)
+        }
+      })
       .catch(() => { if (!cancelled) toast.error("Failed to load songs") })
     return () => { cancelled = true }
-  }, [endpoint, initialSongs])
+  }, [endpoint, initialSongs, page])
 
   const filtered = useMemo(() => {
     let list = [...songs]
@@ -109,14 +117,15 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
             <label className="relative">
               <span className="sr-only">Search songs</span>
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50" width={18} aria-hidden="true" />
-              <input type="search" placeholder="Search songs..." value={search} onChange={(event) => setSearch(event.target.value)} className="w-64 rounded-full border border-white/10 bg-white/10 py-2 pl-10 pr-4 text-sm transition focus:border-white/30 focus:outline-none" />
+              <input type="search" placeholder="Search songs..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} className="w-64 rounded-full border border-white/10 bg-white/10 py-2 pl-10 pr-4 text-sm transition focus:border-white/30 focus:outline-none" />
             </label>
-            <select aria-label="Sort songs" value={sortType} onChange={(event) => setSortType(event.target.value as "az" | "za" | "newest")} className="cursor-pointer rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm focus:outline-none">
+            <select aria-label="Sort songs" value={sortType} onChange={(event) => { setSortType(event.target.value as "az" | "za" | "newest"); setPage(0) }} className="cursor-pointer rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm focus:outline-none">
               <option value="newest" className="bg-[#222]">Newest</option>
               <option value="az" className="bg-[#222]">A-Z</option>
               <option value="za" className="bg-[#222]">Z-A</option>
             </select>
           </div>
+          {!initialSongs && <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />}
         </div>
 
         <div className="overflow-x-auto">

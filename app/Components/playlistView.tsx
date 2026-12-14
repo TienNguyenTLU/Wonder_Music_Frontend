@@ -2,13 +2,12 @@
 import Image from "next/image"
 import { Poppins } from "next/font/google"
 import Player from "./player"
-import Sidebar from "./sidebar"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { toast } from "sonner"
 import { http } from "../axios/axios"
 import { CalendarIcon, ClockIcon, ListPlusIcon, PlayIcon, Brain, AudioLines, X, Search } from "lucide-react"
-import type { Playlist, PlaylistSong, Song, Track } from "../types"
+import type { PageResponse, Playlist, PlaylistSong, Song, Track } from "../types"
 
 const poppins = Poppins({ subsets: ["latin"], weight: ["400", "600", "700"] })
 const DEFAULT_REMOTE = "/1.jpeg"
@@ -52,9 +51,10 @@ export default function PlaylistView({ name }: { name?: string }) {
   }
 
   const getPlaylistSong = useCallback(async (playlistId: string) => {
-    const list = await http.get<PlaylistSong[]>(`/api/playlists/${playlistId}/songs`)
-      .catch(() => [] as PlaylistSong[])
-    setPlaylistSongs(Array.isArray(list) ? list : [])
+    const response = await http.get<PageResponse<PlaylistSong>>(`/api/playlists/${playlistId}/songs`, {
+      params: { page: 0, size: 100 },
+    })
+    setPlaylistSongs(response.content)
   }, [])
 
   const addSongtoPlaylist = async (track: Song) => {
@@ -102,10 +102,10 @@ export default function PlaylistView({ name }: { name?: string }) {
 
   useEffect(() => {
     let cancelled = false
-    http.get<Song[]>(`/api/songs`)
-      .then((list) => {
+    http.get<PageResponse<Song>>(`/api/songs`, { params: { page: 0, size: 20 } })
+      .then((response) => {
         if (cancelled) return
-        const safeList = Array.isArray(list) ? list : []
+        const safeList = response.content
         setRecommendTerm(safeList.slice(0, 5))
         setRecommendAll(safeList)
       })
@@ -118,9 +118,9 @@ export default function PlaylistView({ name }: { name?: string }) {
     http.get<Playlist>(`/api/playlists/${currentPid}`)
       .then((detail) => { if (!cancelled) setPlaylistDetail(detail) })
       .catch(() => {})
-    http.get<PlaylistSong[]>(`/api/playlists/${currentPid}/songs`)
-      .then((list) => {
-        if (!cancelled) setPlaylistSongs(Array.isArray(list) ? list : [])
+    http.get<PageResponse<PlaylistSong>>(`/api/playlists/${currentPid}/songs`, { params: { page: 0, size: 100 } })
+      .then((response) => {
+        if (!cancelled) setPlaylistSongs(response.content)
       })
       .catch(() => {})
     return () => { cancelled = true }
@@ -135,9 +135,6 @@ export default function PlaylistView({ name }: { name?: string }) {
 
   return (
     <main className={`${poppins.className} w-full min-h-screen pb-28 pl-[280px]`}>
-      <div className="fixed top-0 left-0 h-full w-[280px]">
-        <Sidebar />
-      </div>
       <section className="relative w-full">
         <div className="relative w-full h-64 md:h-72 overflow-hidden">
           <Image src={safeRemoteSrc(playlistDetail?.wallpaperUrl || playlistDetail?.coverUrl)} alt="Playlist wallpaper" fill sizes="100vw" className="object-cover" />

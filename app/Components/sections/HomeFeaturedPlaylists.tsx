@@ -6,7 +6,7 @@ import { memo, useEffect, useState } from "react"
 import { ArrowRight } from "lucide-react"
 import { http } from "../../axios/axios"
 import { getErrorMessage } from "../../lib/errors"
-import type { Playlist } from "../../types"
+import type { PageResponse, Playlist } from "../../types"
 
 function HomeFeaturedPlaylists() {
   const [playlists, setPlaylists] = useState<Playlist[]>([])
@@ -15,10 +15,10 @@ function HomeFeaturedPlaylists() {
 
   useEffect(() => {
     let cancelled = false
-    http.get<Playlist[]>("/api/playlists")
-      .then((data) => {
+    http.get<PageResponse<Playlist>>("/api/playlists", { params: { page: 0, size: 4 } })
+      .then((response) => {
         if (cancelled) return
-        setPlaylists(Array.isArray(data) ? data : [])
+        setPlaylists(response.content)
         setError("")
       })
       .catch((err: unknown) => {

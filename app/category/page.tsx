@@ -3,14 +3,12 @@ import { useSearchParams } from "next/navigation"
 import { Suspense, useState, useEffect, useMemo } from "react"
 import Image from "next/image"
 import { http } from "../axios/axios"
-import Sidebar from "../Components/sidebar"
 import Player from "../Components/player"
 import { genreGradient } from "../lib/genreGradient.mjs"
 import { subscribeToAdminLiveUpdates } from "../lib/adminLiveUpdates"
 import { ListPlus } from "lucide-react"
 import { toast } from "sonner"
-import type { Genre, Playlist, Song, Track } from "../types"
-import UserThemeProvider from "../Components/UserThemeProvider"
+import type { Genre, PageResponse, Playlist, PlaylistSong, Song, Track } from "../types"
 
 function CategoryContent() {
   const searchParams = useSearchParams()
@@ -22,8 +20,10 @@ function CategoryContent() {
   const [playlists, setPlaylists] = useState<Playlist[]>([])
   const [selectingIndex, setSelectingIndex] = useState<number | null>(null)
   const [sortAsc, setSortAsc] = useState(true)
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(10)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalSongs, setTotalSongs] = useState(0)
   const [playToken, setPlayToken] = useState(0)
 
   useEffect(() => {
@@ -46,22 +46,25 @@ function CategoryContent() {
     if (!idParam) return
     let cancelled = false
     const refresh = () => {
-      http.get<Song[]>(`/api/songs/genre/${idParam}`)
-        .then((res) => {
-          if (!cancelled) setSongs(Array.isArray(res) ? res : [])
+      http.get<PageResponse<Song>>(`/api/songs/genre/${idParam}`, { params: { page, size: pageSize } })
+        .then((response) => {
+          if (cancelled) return
+          setSongs(response.content)
+          setTotalPages(Math.max(1, response.totalPages))
+          setTotalSongs(response.totalElements)
         })
         .catch(() => {})
     }
     refresh()
     const unsubscribe = subscribeToAdminLiveUpdates("genres", refresh)
     return () => { cancelled = true; unsubscribe() }
-  }, [idParam])
+  }, [idParam, page, pageSize])
 
   useEffect(() => {
     let cancelled = false
-    http.get<Playlist[]>('/api/playlists/me')
-      .then((res) => {
-        if (!cancelled) setPlaylists(Array.isArray(res) ? res : [])
+    http.get<PageResponse<Playlist>>('/api/playlists/me', { params: { page: 0, size: 100 } })
+      .then((response) => {
+        if (!cancelled) setPlaylists(response.content)
       })
       .catch(() => {})
     return () => { cancelled = true }
@@ -89,13 +92,8 @@ function CategoryContent() {
     return list
   }, [songs, sortAsc])
 
-  const totalPages = Math.max(1, Math.ceil(sortedSongs.length / pageSize))
-  const currentPage = Math.min(page, totalPages)
-
-  const displaySongs = useMemo(() => {
-    const start = (currentPage - 1) * pageSize
-    return sortedSongs.slice(start, start + pageSize)
-  }, [sortedSongs, currentPage, pageSize])
+  const currentPage = page + 1
+  const displaySongs = sortedSongs
 
   function play(song: Song) {
     const mapped = sortedSongs.map(makeTrack).filter((t) => t.src)
@@ -108,9 +106,9 @@ function CategoryContent() {
   }
 
   function handleAdd(songId: string | number, playlistId: string | number) {
-    http.get<{ song?: Song | null }[]>(`/api/playlist-songs/playlist/${playlistId}`)
-      .then((list) => {
-        const exists = Array.isArray(list) && list.some((s) => String(s?.song?.id) === String(songId))
+    http.get<PageResponse<PlaylistSong>>(`/api/playlist-songs/playlist/${playlistId}`, { params: { page: 0, size: 100 } })
+      .then((response) => {
+        const exists = response.content.some((s) => String(s?.song?.id) === String(songId))
         if (exists) {
           toast.error('Song already in playlist')
         } else {
@@ -156,16 +154,14 @@ function CategoryContent() {
 
   return (
     <div className="min-h-screen bg-[#121212] text-white">
-      <div className="flex">
-        <div className="w-[280px] flex-shrink-0 sticky top-0 h-screen"><Sidebar /></div>
-        <div className="flex-1 px-6 py-6">
+        <div className="pl-[280px] px-6 py-6">
           <div className="mb-6">
             <div className="rounded-3xl overflow-hidden border border-white/10">
               <div className="relative flex h-60 items-end p-6 sm:p-8" style={{ background: genreGradient(headerName) }}>
                 <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent" />
                 <div className="relative">
                   <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{headerName}</h1>
-                  <p className="mt-2 text-sm text-white/75">{displaySongs.length} songs</p>
+                  <p className="mt-2 text-sm text-white/75">{totalSongs} songs</p>
                 </div>
               </div>
             </div>
@@ -238,21 +234,20 @@ function CategoryContent() {
             <div className="flex items-center justify-between px-4 py-3 bg-white/5">
               <div className="flex items-center gap-3">
                 <span className="text-white/60 text-sm">Page size</span>
-                <select value={pageSize} onChange={(e) => { setPage(1); setPageSize(Number(e.target.value)) }} className="bg-transparent border border-white/20 rounded px-2 py-1 text-sm">
+                <select value={pageSize} onChange={(e) => { setPage(0); setPageSize(Number(e.target.value)) }} className="bg-transparent border border-white/20 rounded px-2 py-1 text-sm">
                   {[10, 20, 50].map((n) => (
                     <option key={n} value={n} className="bg-[#121212]">{n}</option>
                   ))}
                 </select>
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={() => setPage((p) => Math.max(1, p - 1))} className="px-3 py-1 rounded bg-white/10 hover:bg-white/20">Prev</button>
+                <button disabled={page <= 0} onClick={() => setPage((p) => Math.max(0, p - 1))} className="px-3 py-1 rounded bg-white/10 hover:bg-white/20 disabled:opacity-40">Prev</button>
                 <span className="text-white/70 text-sm">{currentPage} / {totalPages}</span>
-                <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="px-3 py-1 rounded bg-white/10 hover:bg-white/20">Next</button>
+                <button disabled={page + 1 >= totalPages} onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} className="px-3 py-1 rounded bg-white/10 hover:bg-white/20 disabled:opacity-40">Next</button>
               </div>
             </div>
           </div>
         </div>
-      </div>
       <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
     </div>
   )
@@ -260,10 +255,8 @@ function CategoryContent() {
 
 export default function CategoryPage() {
   return (
-    <UserThemeProvider>
-      <Suspense fallback={<div className="min-h-screen bg-[#121212] text-white p-8">Loading category...</div>}>
-        <CategoryContent />
-      </Suspense>
-    </UserThemeProvider>
+    <Suspense fallback={<div className="min-h-screen bg-[#121212] text-white p-8">Loading category...</div>}>
+      <CategoryContent />
+    </Suspense>
   )
 }

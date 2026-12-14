@@ -3,12 +3,10 @@
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import { http } from "../../axios/axios"
-import Sidebar from "../../Components/sidebar"
 import Player from "../../Components/player"
-import Protector from "../../Components/Protector"
 import Link from "next/link"
 import { Play } from "lucide-react"
-import type { Song, Track } from "../../types"
+import type { PageResponse, Song, Track } from "../../types"
 
 type SectionProps = {
   title: string
@@ -77,9 +75,9 @@ export default function MusicDashboard() {
 
   useEffect(() => {
     let cancelled = false
-    http.get<Song[]>("/api/songs")
-      .then((res) => {
-        if (!cancelled) setSongs(Array.isArray(res) ? res : [])
+    http.get<PageResponse<Song>>("/api/songs", { params: { page: 0, size: 12 } })
+      .then((response) => {
+        if (!cancelled) setSongs(response.content)
       })
       .catch(() => {})
       .finally(() => {
@@ -105,21 +103,15 @@ export default function MusicDashboard() {
   ).slice(0, 6)
 
   return (
-    <Protector>
-      <div className="w-full min-h-screen bg-[#121212] text-white pl-[280px] pb-28">
-        <div className="fixed top-0 left-0 h-full w-[280px]">
-          <Sidebar />
-        </div>
+    <div className="w-full min-h-screen bg-[#121212] text-white pl-[280px] pb-28">
+      <div className="p-8 pt-10">
+        <h1 className="text-4xl font-bold mb-10">Music Library</h1>
 
-        <div className="p-8 pt-10">
-          <h1 className="text-4xl font-bold mb-10">Music Library</h1>
-
-          <Section title="Featured Tracks" items={featured} link="/home/music/featured" loading={loading} onPlay={play} />
-          <Section title="Newest Tracks" items={newest} link="/home/music/newest" loading={loading} onPlay={play} />
-        </div>
-
-        <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
+        <Section title="Featured Tracks" items={featured} link="/home/music/featured" loading={loading} onPlay={play} />
+        <Section title="Newest Tracks" items={newest} link="/home/music/newest" loading={loading} onPlay={play} />
       </div>
-    </Protector>
+
+      <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
+    </div>
   )
 }

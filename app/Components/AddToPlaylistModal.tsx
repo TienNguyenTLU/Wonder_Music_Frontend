@@ -7,7 +7,7 @@ import { http } from "../axios/axios"
 import { getErrorMessage } from "../lib/errors"
 import { toast } from "sonner"
 import { Plus } from "lucide-react"
-import type { Playlist } from "../types"
+import type { PageResponse, Playlist } from "../types"
 
 type Props = {
   songId: string | null
@@ -22,9 +22,9 @@ export default function AddToPlaylistModal({ songId, open, onOpenChange }: Props
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    http.get<Playlist[]>('/api/playlists/me')
-      .then((res) => {
-        if (!cancelled) setPlaylists(Array.isArray(res) ? res : [])
+    http.get<PageResponse<Playlist>>('/api/playlists/me', { params: { page: 0, size: 100 } })
+      .then((response) => {
+        if (!cancelled) setPlaylists(response.content)
       })
       .catch(() => {
         if (!cancelled) toast.error("Failed to load playlists")

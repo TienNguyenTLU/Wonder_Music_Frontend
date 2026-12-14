@@ -1,19 +1,17 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { http, userApi } from "../axios/axios"
+import { http } from "../axios/axios"
+import { subscribeToAdminLiveUpdates } from "../lib/adminLiveUpdates"
 import { getErrorMessage } from "../lib/errors"
-import type { Playlist, UserProfile } from "../types"
+import type { PageResponse, Playlist } from "../types"
 import Homepage from "./homepage"
-import Sidebar from "./sidebar"
 
 function fetchPlaylists() {
-  return http.get<Playlist[]>("/api/playlists/me")
+  return http.get<PageResponse<Playlist>>("/api/playlists/me", { params: { page: 0, size: 100 } })
 }
 
 export default function HomeWorkspace() {
-  const [profile, setProfile] = useState<UserProfile>({})
-  const [profileError, setProfileError] = useState("")
   const [playlists, setPlaylists] = useState<Playlist[]>([])
   const [playlistsLoading, setPlaylistsLoading] = useState(true)
   const [playlistsError, setPlaylistsError] = useState("")
@@ -21,7 +19,7 @@ export default function HomeWorkspace() {
   const loadPlaylists = useCallback(async () => {
     try {
       const data = await fetchPlaylists()
-      setPlaylists(Array.isArray(data) ? data : [])
+      setPlaylists(data.content)
       setPlaylistsError("")
     } catch (error: unknown) {
       setPlaylistsError(getErrorMessage(error, "Your playlists could not be loaded."))
@@ -32,21 +30,10 @@ export default function HomeWorkspace() {
 
   useEffect(() => {
     let cancelled = false
-    userApi.me()
-      .then((data) => {
-        if (!cancelled) {
-          setProfile(data ?? {})
-          setProfileError("")
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setProfileError(getErrorMessage(error, "Your profile could not be loaded."))
-      })
-
     fetchPlaylists()
-      .then((data) => {
+      .then((response) => {
         if (cancelled) return
-        setPlaylists(Array.isArray(data) ? data : [])
+        setPlaylists(response.content)
         setPlaylistsError("")
       })
       .catch((error: unknown) => {
@@ -55,24 +42,17 @@ export default function HomeWorkspace() {
       .finally(() => {
         if (!cancelled) setPlaylistsLoading(false)
       })
-    return () => { cancelled = true }
-  }, [])
+    const unsubscribe = subscribeToAdminLiveUpdates("playlists", () => {
+      if (!cancelled) void loadPlaylists()
+    })
+    return () => { cancelled = true; unsubscribe() }
+  }, [loadPlaylists])
 
   return (
-    <>
-      <Sidebar
-        displayName={profile.displayname || "Wonder User"}
-        avatarUrl={profile.avatarUrl || "/avatar-default.svg"}
-        profileError={profileError}
-        playlists={playlists}
-        playlistsError={playlistsError}
-        onPlaylistsChange={loadPlaylists}
-      />
-      <Homepage
-        playlists={playlists}
-        playlistsLoading={playlistsLoading}
-        playlistsError={playlistsError}
-      />
-    </>
+    <Homepage
+      playlists={playlists}
+      playlistsLoading={playlistsLoading}
+      playlistsError={playlistsError}
+    />
   )
 }

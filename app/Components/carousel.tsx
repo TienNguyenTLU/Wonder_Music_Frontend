@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { ArrowLeft, ArrowRight, Pause } from 'lucide-react'
 import { toast } from 'sonner'
 import { http } from '../axios/axios'
-import type { AdminBanner } from '../types'
+import type { AdminBanner, PageResponse } from '../types'
 
 export default function Carousel() {
   const [banners, setBanners] = useState<AdminBanner[]>([])
@@ -15,9 +15,9 @@ export default function Carousel() {
 
   useEffect(() => {
     let cancelled = false
-    http.get<AdminBanner[]>('/api/banners/active')
-      .then((banners) => {
-        if (!cancelled) setBanners(banners.filter((item) => item.placement === 'Landing page · Hero'))
+    http.get<PageResponse<AdminBanner>>('/api/banners/active', { params: { page: 0, size: 10 } })
+      .then((response) => {
+        if (!cancelled) setBanners(response.content.filter((item) => item.placement === 'Landing page · Hero'))
       })
       .catch(() => {
         if (!cancelled) {
