@@ -1,15 +1,14 @@
 "use client";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import axiosClient from "../axios/axios";
 
 type Props = {
   children: React.ReactNode;
   redirectTo?: string;
+  requiredRole?: string;
 };
 
-// Read the token without setting state inside an effect. `useSyncExternalStore`
-// gives us a stable server snapshot (null) and a live client snapshot, which
-// avoids both hydration mismatches and cascading renders.
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange);
   return () => window.removeEventListener("storage", onChange);
@@ -23,35 +22,79 @@ function getServerSnapshot(): string | undefined {
   return undefined;
 }
 
-export default function Protector({ children, redirectTo = "/login" }: Props) {
+export default function Protector({
+  children,
+  redirectTo = "/login",
+  requiredRole,
+}: Props) {
   const router = useRouter();
   const token = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const [authorized, setAuthorized] = useState(false);
 
   useEffect(() => {
-    if (token !== undefined && !token) router.replace(redirectTo);
-  }, [token, router, redirectTo]);
+    if (token === undefined) return;
+    if (!token) {
+      setAuthorized(false);
+      router.replace(redirectTo);
+      return;
+    }
 
-  if (token === undefined || !token) {
+    let cancelled = false;
+    axiosClient
+      .get("/api/user/me")
+      .then((res) => {
+        if (cancelled) return;
+        const data = (res as { data?: { roles?: string[] }; roles?: string[] })?.data ?? res;
+        const roles: string[] = Array.isArray((data as { roles?: string[] })?.roles)
+          ? (data as { roles: string[] }).roles
+          : [];
+
+        if (requiredRole) {
+          const hasRole = roles.some(
+            (r) => r.toUpperCase() === requiredRole.toUpperCase() ||
+                   r.toUpperCase() === `ROLE_${requiredRole.toUpperCase()}`
+          );
+          if (!hasRole) {
+            setAuthorized(false);
+            router.replace("/home");
+            return;
+          }
+        }
+        setAuthorized(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        localStorage.removeItem("accessToken");
+        setAuthorized(false);
+        router.replace(redirectTo);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token, router, redirectTo, requiredRole]);
+
+  if (token === undefined || !token || !authorized) {
     return (
-      <div className="flex items-center justify-center h-screen">
+      <div className="flex items-center justify-center h-screen bg-[#0c0c0c] text-zinc-400 text-sm">
         <p>Checking authentication...</p>
       </div>
     );
   }
+
   return <>{children}</>;
 }
 
 export function withProtector<P extends object>(
   Component: React.ComponentType<P>,
-  redirectTo = "/login"
+  redirectTo = "/login",
+  requiredRole?: string
 ) {
-  function Wrapped(props: P) {
+  return function Wrapped(props: P) {
     return (
-      <Protector redirectTo={redirectTo}>
+      <Protector redirectTo={redirectTo} requiredRole={requiredRole}>
         <Component {...props} />
       </Protector>
     );
-  }
-  Wrapped.displayName = `withProtector(${Component.displayName || Component.name || "Component"})`;
-  return Wrapped;
+  };
 }

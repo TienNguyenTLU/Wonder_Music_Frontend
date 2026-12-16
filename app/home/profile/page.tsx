@@ -91,10 +91,10 @@ export default function ProfileManagementPage() {
   const backgroundSrc = backgroundPreview || profile?.backgroundUrl
 
   return (
-    <div className="min-h-screen bg-[var(--user-background)] text-[#f3f1ee]" style={profileLayoutStyle}>
+    <div className="min-h-screen bg-[var(--user-background)] text-[var(--user-text)] transition-colors duration-200" style={profileLayoutStyle}>
         <main className="min-w-0 px-4 pb-20 pt-[92px] sm:px-7 lg:ml-[var(--sidebar-width)] lg:px-10 lg:pb-12 lg:pt-10">
           <div className="mx-auto max-w-5xl">
-            <Link href="/home" className="mb-6 inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-medium text-white/60 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--user-primary)]">
+            <Link href="/home" className="mb-6 inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-medium text-[var(--user-text-muted)] transition-colors hover:text-[var(--user-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--user-primary)]">
               <ArrowLeft size={17} aria-hidden="true" />
               Back to listening room
             </Link>
@@ -186,12 +186,12 @@ export default function ProfileManagementPage() {
                           setAvatarFile(file)
                           setAvatarPreview(file ? URL.createObjectURL(file) : "")
                         }}
-                        className="block min-h-11 w-full cursor-pointer rounded-lg border border-white/15 bg-black/20 text-xs text-white/65 file:mr-3 file:h-11 file:border-0 file:bg-white/10 file:px-3 file:text-xs file:font-semibold file:text-white hover:file:bg-white/15"
+                        className="block min-h-11 w-full cursor-pointer rounded-lg border border-[var(--user-border)] bg-[var(--user-surface-elevated)] text-xs text-[var(--user-text-muted)] file:mr-3 file:h-11 file:border-0 file:bg-[var(--user-surface-hover)] file:px-3 file:text-xs file:font-semibold file:text-[var(--user-text)] hover:file:opacity-90"
                       />
-                      <p className="mt-1.5 text-xs text-white/40">JPEG, PNG, WebP, GIF or AVIF · max 10 MB</p>
+                      <p className="mt-1.5 text-xs text-[var(--user-text-subtle)]">JPEG, PNG, WebP, GIF or AVIF · max 10 MB</p>
                     </div>
                     <div>
-                      <label htmlFor="profile-background" className="mb-1.5 block text-sm font-medium text-white/80">Profile background</label>
+                      <label htmlFor="profile-background" className="mb-1.5 block text-sm font-medium text-[var(--user-text)]">Profile background</label>
                       <input
                         ref={backgroundInput}
                         id="profile-background"
@@ -202,17 +202,17 @@ export default function ProfileManagementPage() {
                           setBackgroundFile(file)
                           setBackgroundPreview(file ? URL.createObjectURL(file) : "")
                         }}
-                        className="block min-h-11 w-full cursor-pointer rounded-lg border border-white/15 bg-black/20 text-xs text-white/65 file:mr-3 file:h-11 file:border-0 file:bg-white/10 file:px-3 file:text-xs file:font-semibold file:text-white hover:file:bg-white/15"
+                        className="block min-h-11 w-full cursor-pointer rounded-lg border border-[var(--user-border)] bg-[var(--user-surface-elevated)] text-xs text-[var(--user-text-muted)] file:mr-3 file:h-11 file:border-0 file:bg-[var(--user-surface-hover)] file:px-3 file:text-xs file:font-semibold file:text-[var(--user-text)] hover:file:opacity-90"
                       />
-                      <p className="mt-1.5 text-xs text-white/40">JPEG, PNG, WebP, GIF or AVIF · max 10 MB</p>
+                      <p className="mt-1.5 text-xs text-[var(--user-text-subtle)]">JPEG, PNG, WebP, GIF or AVIF · max 10 MB</p>
                     </div>
                   </div>
 
-                  <div className="mt-6 flex justify-end border-t border-white/[0.08] pt-5">
+                  <div className="mt-6 flex justify-end border-t border-[var(--user-border)] pt-5">
                     <button
                       type="submit"
                       disabled={saving}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--user-primary)] px-5 text-sm font-semibold text-[#190d08] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-wait disabled:opacity-60"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--user-primary)] px-5 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--user-primary)] disabled:cursor-wait disabled:opacity-60"
                     >
                       <Save size={16} aria-hidden="true" />
                       {saving ? "Saving…" : "Save profile"}
@@ -220,20 +220,20 @@ export default function ProfileManagementPage() {
                   </div>
                 </form>
 
-                <aside className="rounded-2xl border border-white/[0.09] bg-[var(--user-surface)] p-5 sm:p-6">
+                <aside className="rounded-2xl border border-[var(--user-border)] bg-[var(--user-surface)] p-5 sm:p-6 shadow-sm">
                   <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--user-primary)]/10 text-[var(--user-primary)]">
                     <ImagePlus size={20} aria-hidden="true" />
                   </span>
-                  <h2 className="mt-4 text-base font-semibold text-white">Make it yours</h2>
-                  <p className="mt-2 text-sm leading-6 text-white/55">Your profile photo and background personalize your account. Your email is unchanged here.</p>
-                  <div className="mt-5 flex items-center gap-3 rounded-xl border border-white/[0.08] bg-black/15 p-3">
+                  <h2 className="mt-4 text-base font-semibold text-[var(--user-text)]">Make it yours</h2>
+                  <p className="mt-2 text-sm leading-6 text-[var(--user-text-muted)]">Your profile photo and background personalize your account. Your email is unchanged here.</p>
+                  <div className="mt-5 flex items-center gap-3 rounded-xl border border-[var(--user-border)] bg-[var(--user-surface-elevated)] p-3">
                     <UserRound size={18} className="shrink-0 text-[var(--user-primary)]" aria-hidden="true" />
-                    <p className="text-xs leading-5 text-white/50">Add a short bio to give your profile a personal touch.</p>
+                    <p className="text-xs leading-5 text-[var(--user-text-muted)]">Add a short bio to give your profile a personal touch.</p>
                   </div>
                 </aside>
               </div>
             ) : (
-              <div className="rounded-2xl border border-white/10 bg-white/[0.025] px-5 py-12 text-center text-sm text-white/55">
+              <div className="rounded-2xl border border-[var(--user-border)] bg-[var(--user-surface)] px-5 py-12 text-center text-sm text-[var(--user-text-muted)]">
                 Profile unavailable. Please try again later.
               </div>
             )}

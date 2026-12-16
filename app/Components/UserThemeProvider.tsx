@@ -17,6 +17,12 @@ type ThemeVariables = CSSProperties & {
   "--user-primary": string
   "--user-background": string
   "--user-surface": string
+  "--user-surface-elevated": string
+  "--user-surface-hover": string
+  "--user-text": string
+  "--user-text-muted": string
+  "--user-text-subtle": string
+  "--user-border": string
 }
 
 type UserAppearanceContextValue = AppearancePreferences & {
@@ -122,10 +128,17 @@ export default function UserThemeProvider({ children }: { children: ReactNode })
     saveAppearance({ ...appearance, colorMode })
   }
 
+  const isLight = appearance.colorMode === "light"
   const style: ThemeVariables = {
     "--user-primary": appearance.accentColor ?? colors.PRIMARY,
-    "--user-background": appearance.colorMode === "light" ? "#f5f2ee" : colors.BACKGROUND,
-    "--user-surface": appearance.colorMode === "light" ? "#ffffff" : colors.SURFACE,
+    "--user-background": isLight ? "#f5f2ee" : colors.BACKGROUND,
+    "--user-surface": isLight ? "#ffffff" : colors.SURFACE,
+    "--user-surface-elevated": isLight ? "rgba(24, 20, 18, 0.035)" : "rgba(255, 255, 255, 0.04)",
+    "--user-surface-hover": isLight ? "rgba(24, 20, 18, 0.07)" : "rgba(255, 255, 255, 0.08)",
+    "--user-text": isLight ? "#181412" : "#f3f1ee",
+    "--user-text-muted": isLight ? "rgba(24, 20, 18, 0.65)" : "rgba(243, 241, 238, 0.62)",
+    "--user-text-subtle": isLight ? "rgba(24, 20, 18, 0.45)" : "rgba(243, 241, 238, 0.42)",
+    "--user-border": isLight ? "rgba(24, 20, 18, 0.11)" : "rgba(255, 255, 255, 0.09)",
   }
   const contextValue: UserAppearanceContextValue = {
     ...appearance,

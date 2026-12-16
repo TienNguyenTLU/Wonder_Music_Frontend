@@ -3,7 +3,7 @@ import Protector from "../Components/Protector"
 
 export default function AdminLayout() {
   return (
-    <Protector>
+    <Protector requiredRole="ADMIN">
       <AdminWorkspace />
     </Protector>
   )
