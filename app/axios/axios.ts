@@ -13,6 +13,9 @@ const axiosClient = axios.create({
 // --- INTERCEPTOR 1: attach the JWT before every request ---
 axiosClient.interceptors.request.use(
     (config) => {
+        if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+            config.headers.delete('Content-Type');
+        }
         if (typeof window !== 'undefined') {
             const token = localStorage.getItem('accessToken');
             if (token) {

@@ -1,11 +1,12 @@
 "use client"
 
 import * as Dialog from "@radix-ui/react-dialog"
-import * as Switch from "@radix-ui/react-switch"
-import { useState } from "react"
-import { Controller, useForm } from "react-hook-form"
+import Image from "next/image"
+import { useEffect, useState } from "react"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { ImagePlus, ListMusic, LoaderCircle, LockKeyhole, Plus, X } from "lucide-react"
 import { http } from "../axios/axios"
 import { getErrorMessage } from "../lib/errors"
 import { toast } from "sonner"
@@ -16,7 +17,7 @@ type Props = {
   onCreated?: () => void
 }
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
+const MAX_FILE_SIZE = 5 * 1024 * 1024
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"]
 
 const imageFileSchema = (required: boolean) =>
@@ -28,15 +29,15 @@ const imageFileSchema = (required: boolean) =>
     .refine((files) => {
       if (!files || files.length === 0) return true
       return ACCEPTED_IMAGE_TYPES.includes(files[0].type)
-    }, "File must be an image (jpg, png, webp)")
+    }, "Choose a JPEG, PNG or WebP image")
     .refine((files) => {
       if (!files || files.length === 0) return true
       return files[0].size <= MAX_FILE_SIZE
-    }, "Image must be smaller than 5MB")
+    }, "Image must be 5 MB or smaller")
 
 const schema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters").max(100, "Name too long"),
-  description: z.string().max(500, "Description too long").optional().or(z.literal("")),
+  name: z.string().trim().min(4, "Name must be at least 4 characters").max(150, "Name must be 150 characters or fewer"),
+  description: z.string().max(500, "Description must be 500 characters or fewer").optional().or(z.literal("")),
   public: z.boolean(),
   cover: imageFileSchema(true),
   wallpaper: imageFileSchema(false).optional(),
@@ -44,9 +45,10 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>
 
+const fieldClass = "mt-1.5 h-11 w-full rounded-xl border border-white/10 bg-white/[0.045] px-3.5 text-sm text-white outline-none transition placeholder:text-white/35 focus:border-[#f16b42] focus:ring-2 focus:ring-[#f16b42]/20"
+
 export default function AddPlaylistModal({ open, onOpenChange, onCreated }: Props) {
   const [submitting, setSubmitting] = useState(false)
-
   const {
     register,
     handleSubmit,
@@ -63,26 +65,46 @@ export default function AddPlaylistModal({ open, onOpenChange, onCreated }: Prop
     },
   })
 
+  const coverFile = useWatch({ control, name: "cover" })?.[0]
+  const wallpaperFile = useWatch({ control, name: "wallpaper" })?.[0]
+  const [coverPreview, setCoverPreview] = useState("")
+  const [wallpaperPreview, setWallpaperPreview] = useState("")
+
+  useEffect(() => {
+    if (!coverFile) {
+      setCoverPreview("")
+      return
+    }
+    const url = URL.createObjectURL(coverFile)
+    setCoverPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [coverFile])
+
+  useEffect(() => {
+    if (!wallpaperFile) {
+      setWallpaperPreview("")
+      return
+    }
+    const url = URL.createObjectURL(wallpaperFile)
+    setWallpaperPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [wallpaperFile])
+
   async function onSubmit(values: FormValues) {
     try {
       setSubmitting(true)
-      const fd = new FormData()
-      const playlistData = {
+      const formData = new FormData()
+      formData.append("playlist", new Blob([JSON.stringify({
         name: values.name,
-        description: values.description || "",
-        isPublic: values.public
+        description: values.description?.trim() || null,
+        isPublic: values.public,
+      })], { type: "application/json" }))
+      formData.append("cover", values.cover[0])
+      if (values.wallpaper?.[0]) {
+        formData.append("wallpaper", values.wallpaper[0])
       }
-      const jsonBlob = new Blob([JSON.stringify(playlistData)], {
-        type: 'application/json'
-      })
-      fd.append("playlist", jsonBlob)
-      if (values.cover && values.cover.length > 0) {
-        fd.append("cover", values.cover[0])
-      }
-      if (values.wallpaper && values.wallpaper.length > 0) {
-        fd.append("wallpaper", values.wallpaper[0])
-      }
-      await http.post("/api/playlists", fd)
+
+      await http.post("/api/playlists", formData)
       toast.success("Playlist created")
       reset()
       onOpenChange(false)
@@ -97,111 +119,145 @@ export default function AddPlaylistModal({ open, onOpenChange, onCreated }: Prop
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/70 backdrop-blur-sm z-40" />
-        <Dialog.Content className="fixed z-50 left-1/2 top-1/2 w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-zinc-900 text-white border border-white/10 p-6 shadow-xl focus:outline-none">
-          <Dialog.Title className="text-xl font-bold">Create Playlist</Dialog.Title>
-          <Dialog.Description className="text-sm text-zinc-400 mt-1 mb-5">
-            Add a new playlist to your library.
-          </Dialog.Description>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/75 backdrop-blur-md" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[92vh] w-[min(94vw,620px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#111112] text-white shadow-[0_32px_100px_rgba(0,0,0,0.65)] focus:outline-none">
+          <header className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-5 py-5 sm:px-7">
+            <div className="flex items-start gap-3.5">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#f16b42]/15 text-[#ff815c]">
+                <ListMusic className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <Dialog.Title className="text-xl font-semibold tracking-tight">Create a playlist</Dialog.Title>
+                <Dialog.Description className="mt-1 max-w-md text-sm leading-5 text-white/55">
+                  Give your collection a name and artwork.
+                </Dialog.Description>
+              </div>
+            </div>
+            <Dialog.Close asChild>
+              <button
+                type="button"
+                aria-label="Close create playlist dialog"
+                disabled={submitting}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white/55 transition hover:bg-white/[0.07] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42] disabled:opacity-50"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </Dialog.Close>
+          </header>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {/* Name Input */}
-            <div>
-              <label className="block text-sm font-medium mb-1.5">Name</label>
-              <input
-                type="text"
-                {...register("name")}
-                className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 transition"
-                placeholder="My Playlist"
-              />
-              {errors.name && <p className="mt-1 text-xs text-red-400">{errors.name.message}</p>}
+          <form onSubmit={handleSubmit(onSubmit)} className="min-h-0 overflow-y-auto">
+            <div className="grid gap-5 px-5 py-5 sm:px-7 sm:py-6">
+              <label className="block text-xs font-semibold text-white/70">
+                Playlist name
+                <input
+                  type="text"
+                  maxLength={150}
+                  autoComplete="off"
+                  {...register("name")}
+                  className={fieldClass}
+                  placeholder="e.g. Late night drive"
+                />
+                {errors.name && <span role="alert" className="mt-1.5 block text-xs text-rose-300">{errors.name.message}</span>}
+              </label>
+
+              <label className="block text-xs font-semibold text-white/70">
+                Description <span className="font-normal text-white/35">Optional</span>
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  {...register("description")}
+                  className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-white/35 focus:border-[#f16b42] focus:ring-2 focus:ring-[#f16b42]/20"
+                  placeholder="What kind of mood does this playlist have?"
+                />
+                {errors.description && <span role="alert" className="mt-1.5 block text-xs text-rose-300">{errors.description.message}</span>}
+              </label>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-white/70">Cover artwork <span className="text-[#ff815c]">Required</span></p>
+                  <input
+                    id="playlist-cover"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    {...register("cover")}
+                    className="sr-only"
+                  />
+                  <label htmlFor="playlist-cover" className="flex min-h-[92px] cursor-pointer items-center gap-3 rounded-xl border border-dashed border-white/15 bg-white/[0.025] p-3 transition hover:border-[#f16b42]/60 hover:bg-white/[0.045] focus-within:border-[#f16b42]/60 focus-within:ring-2 focus-within:ring-[#f16b42]/20">
+                    {coverPreview
+                      ? <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg"><Image src={coverPreview} alt="" fill unoptimized sizes="56px" className="object-cover" /></span>
+                      : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-white/45"><ImagePlus className="h-5 w-5" aria-hidden="true" /></span>}
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-semibold text-white">{coverFile?.name || "Choose cover image"}</span>
+                      <span className="mt-1 block text-[11px] text-white/45">{coverFile ? `${(coverFile.size / 1024 / 1024).toFixed(1)} MB` : "JPEG, PNG or WebP · max 5 MB"}</span>
+                    </span>
+                  </label>
+                  {errors.cover && <p role="alert" className="mt-1.5 text-xs text-rose-300">{errors.cover.message}</p>}
+                </div>
+
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-white/70">Wallpaper <span className="font-normal text-white/35">Optional</span></p>
+                  <input
+                    id="playlist-wallpaper"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    {...register("wallpaper")}
+                    className="sr-only"
+                  />
+                  <label htmlFor="playlist-wallpaper" className="flex min-h-[92px] cursor-pointer items-center gap-3 rounded-xl border border-dashed border-white/15 bg-white/[0.025] p-3 transition hover:border-[#f16b42]/60 hover:bg-white/[0.045] focus-within:border-[#f16b42]/60 focus-within:ring-2 focus-within:ring-[#f16b42]/20">
+                    {wallpaperPreview
+                      ? <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg"><Image src={wallpaperPreview} alt="" fill unoptimized sizes="56px" className="object-cover" /></span>
+                      : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-white/45"><ImagePlus className="h-5 w-5" aria-hidden="true" /></span>}
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-semibold text-white">{wallpaperFile?.name || "Choose wallpaper"}</span>
+                      <span className="mt-1 block text-[11px] text-white/45">{wallpaperFile ? `${(wallpaperFile.size / 1024 / 1024).toFixed(1)} MB` : "JPEG, PNG or WebP · max 5 MB"}</span>
+                    </span>
+                  </label>
+                  {errors.wallpaper && <p role="alert" className="mt-1.5 text-xs text-rose-300">{errors.wallpaper.message}</p>}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-white/70">Who can see it?</p>
+                <Controller name="public" control={control} render={({ field }) => (
+                  <fieldset className="mt-2 grid grid-cols-2 gap-2">
+                    <legend className="sr-only">Playlist visibility</legend>
+                    {[
+                      { value: true, label: "Public", description: "Anyone can discover it", Icon: Plus },
+                      { value: false, label: "Private", description: "Only you can see it", Icon: LockKeyhole },
+                    ].map(({ value, label, description, Icon }) => (
+                      <label key={label} className={`cursor-pointer rounded-xl border p-3 transition focus-within:outline focus-within:outline-2 focus-within:outline-[#f16b42] ${field.value === value ? "border-[#f16b42]/60 bg-[#f16b42]/[0.09]" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.05]"}`}>
+                        <input
+                          type="radio"
+                          name={field.name}
+                          value={value ? "public" : "private"}
+                          checked={field.value === value}
+                          onBlur={field.onBlur}
+                          onChange={() => field.onChange(value)}
+                          className="sr-only"
+                        />
+                        <span className="flex items-center gap-2 text-sm font-semibold text-white">
+                          <Icon className={`h-4 w-4 ${field.value === value ? "text-[#ff815c]" : "text-white/45"}`} aria-hidden="true" />
+                          {label}
+                        </span>
+                        <span className="mt-1 block text-[11px] leading-4 text-white/50">{description}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )} />
+              </div>
             </div>
 
-            {/* Description Input */}
-            <div>
-              <label className="block text-sm font-medium mb-1.5">Description</label>
-              <textarea
-                {...register("description")}
-                className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm min-h-[80px] focus:outline-none focus:ring-2 focus:ring-green-500 transition resize-none"
-                placeholder="Describe your playlist"
-              />
-              {errors.description && (
-                <p className="mt-1 text-xs text-red-400">{errors.description.message}</p>
-              )}
-            </div>
-
-            {/* Cover File */}
-            <div>
-              <label className="block text-sm font-medium mb-1.5">Cover Image <span className="text-red-500">*</span></label>
-              <input
-                type="file"
-                accept="image/*"
-                {...register("cover")}
-                className="block w-full text-sm text-zinc-400
-                  file:mr-4 file:py-2 file:px-4
-                  file:rounded-md file:border-0
-                  file:text-sm file:font-semibold
-                  file:bg-zinc-700 file:text-white
-                  hover:file:bg-zinc-600 cursor-pointer"
-              />
-              {errors.cover && <p className="mt-1 text-xs text-red-400">{errors.cover.message}</p>}
-            </div>
-
-            {/* Wallpaper File */}
-            <div>
-              <label className="block text-sm font-medium mb-1.5">Wallpaper (Optional)</label>
-              <input
-                type="file"
-                accept="image/*"
-                {...register("wallpaper")}
-                className="block w-full text-sm text-zinc-400
-                  file:mr-4 file:py-2 file:px-4
-                  file:rounded-md file:border-0
-                  file:text-sm file:font-semibold
-                  file:bg-zinc-700 file:text-white
-                  hover:file:bg-zinc-600 cursor-pointer"
-              />
-              {errors.wallpaper && (
-                <p className="mt-1 text-xs text-red-400">{errors.wallpaper.message}</p>
-              )}
-            </div>
-
-            {/* Public Switch */}
-            <div className="flex items-center justify-between py-2">
-              <span className="text-sm font-medium">Public Playlist</span>
-              <Controller
-                name="public"
-                control={control}
-                render={({ field }) => (
-                  <Switch.Root
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    className="w-11 h-6 bg-zinc-700 rounded-full relative data-[state=checked]:bg-green-500 outline-none cursor-pointer transition"
-                  >
-                    <Switch.Thumb className="block w-5 h-5 bg-white rounded-full transition-transform duration-100 translate-x-0.5 will-change-transform data-[state=checked]:translate-x-[22px]" />
-                  </Switch.Root>
-                )}
-              />
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center justify-end gap-3 pt-4">
+            <footer className="flex flex-col-reverse gap-2 border-t border-white/[0.08] bg-white/[0.02] px-5 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-7">
               <Dialog.Close asChild>
-                <button
-                  type="button"
-                  className="px-4 py-2 text-sm font-medium rounded-md text-zinc-300 hover:bg-zinc-800 transition"
-                >
+                <button type="button" disabled={submitting} className="min-h-10 rounded-xl px-4 text-sm font-semibold text-white/60 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-50">
                   Cancel
                 </button>
               </Dialog.Close>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-4 py-2 text-sm font-bold rounded-md bg-green-500 text-black hover:bg-green-400 disabled:opacity-50 disabled:cursor-not-allowed transition"
-              >
-                {submitting ? "Creating..." : "Create"}
+              <button type="submit" disabled={submitting} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#f16b42] px-4 text-sm font-semibold text-white shadow-lg shadow-[#f16b42]/15 transition hover:bg-[#ff815c] disabled:cursor-not-allowed disabled:opacity-50">
+                {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ListMusic className="h-4 w-4" aria-hidden="true" />}
+                {submitting ? "Creating…" : "Create playlist"}
               </button>
-            </div>
+            </footer>
           </form>
         </Dialog.Content>
       </Dialog.Portal>
