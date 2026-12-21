@@ -22,7 +22,7 @@ function HomePlaylists({ playlists, loading, error }: HomePlaylistsProps) {
           <h2 id="home-playlists-heading" className="text-xl font-semibold tracking-tight text-white sm:text-2xl">Made by you</h2>
         </div>
         <Link
-          href="/home/playlist"
+          href="/home/playlists"
           prefetch
           className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-white/55 transition hover:text-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
         >
@@ -51,7 +51,7 @@ function HomePlaylists({ playlists, loading, error }: HomePlaylistsProps) {
             <p className="mt-1 text-sm text-white/50">Collect tracks for the moments you want to keep.</p>
           </div>
           <Link
-            href="/home/playlist"
+            href="/home/playlists"
             prefetch
             className="inline-flex min-h-10 items-center rounded-xl bg-[#f16b42] px-4 text-sm font-semibold text-[#190d08] transition hover:bg-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >

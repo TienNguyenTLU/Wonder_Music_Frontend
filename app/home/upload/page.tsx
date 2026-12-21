@@ -101,14 +101,14 @@ export default function UploadPage() {
   return (
     <>
       <AddSongModal open={openAdd} onOpenChange={setOpenAdd} onCreated={loadSongs} />
-    <main className={`${poppins.className} w-full min-h-screen pb-28 pl-[280px]`}>
+    <main className={`${poppins.className} min-h-screen min-w-0 pb-36 pt-[68px] lg:ml-[var(--sidebar-width,272px)] lg:pt-0`}>
       <section className="relative w-full">
-        <div className="px-8 pt-6 flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4 px-4 pt-6 sm:px-7 lg:px-10 lg:pt-10">
           <div><h1 className="text-white text-3xl font-bold">Your Uploads</h1><p className="mt-1 text-sm text-white/55">Track review status and public visibility</p></div>
           <button onClick={() => setOpenAdd(true)} className="inline-flex items-center justify-center rounded-3xl bg-white text-black px-4 py-2 text-sm shadow hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black/20"><PlusIcon className="w-5 h-5 mr-1" />Add music</button>
         </div>
       </section>
-      <section className="w-full px-8 py-6">
+      <section className="w-full px-4 py-6 sm:px-7 lg:px-10">
         <div className="rounded-2xl bg-white/5 backdrop-blur border border-white/10 overflow-hidden">
           <div className="grid grid-cols-[40px_1fr] md:grid-cols-[60px_2fr_1fr_120px_120px_100px] px-4 py-3 text-white/70 text-xs">
             <div>#</div>
@@ -184,7 +184,7 @@ export default function UploadPage() {
         </div>
       </section>
 
-      <Player key={playToken} queue={queue} autoPlay={true} offsetLeft={280} />
+      <Player key={playToken} queue={queue} autoPlay={true} offsetLeft="var(--sidebar-width)" />
     </main>
     </>
   )

@@ -103,15 +103,15 @@ export default function MusicDashboard() {
   ).slice(0, 6)
 
   return (
-    <div className="w-full min-h-screen bg-[#121212] text-white pl-[280px] pb-28">
-      <div className="p-8 pt-10">
-        <h1 className="text-4xl font-bold mb-10">Music Library</h1>
+    <div className="min-h-screen min-w-0 pb-36 pt-[92px] text-white lg:ml-[var(--sidebar-width,272px)] lg:pt-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-7 lg:px-10">
+        <header className="mb-9"><p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[var(--user-primary)]">Your collection</p><h1 className="text-4xl font-bold tracking-[-0.04em] sm:text-5xl">Music library</h1><p className="mt-3 text-sm text-white/55">Featured picks and the latest tracks from the community.</p></header>
 
         <Section title="Featured Tracks" items={featured} link="/home/music/featured" loading={loading} onPlay={play} />
         <Section title="Newest Tracks" items={newest} link="/home/music/newest" loading={loading} onPlay={play} />
       </div>
 
-      <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
+      <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft="var(--sidebar-width)" />
     </div>
   )
 }

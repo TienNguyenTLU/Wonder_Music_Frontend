@@ -1,11 +1,14 @@
 import Sidebar from "../Components/sidebar"
 import Protector from "../Components/Protector"
+import UserThemeProvider from "../Components/UserThemeProvider"
 
 export default function UserHomeLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <Protector>
-      <Sidebar />
-      {children}
-    </Protector>
+    <UserThemeProvider>
+      <Protector>
+        <Sidebar />
+        {children}
+      </Protector>
+    </UserThemeProvider>
   )
 }

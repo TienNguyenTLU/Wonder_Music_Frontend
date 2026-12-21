@@ -99,7 +99,7 @@ export default function Player({ queue, autoPlay = false, offsetLeft = 0 }: Play
       style={{ "--player-offset": playerOffset } as PlayerStyle}
     >
       <div className="px-2 pb-2 sm:px-5 sm:pb-4">
-        <div className="rounded-2xl border border-white/[0.1] bg-[#17110e]/95 px-3 py-3 shadow-[0_12px_60px_rgba(0,0,0,0.55)] backdrop-blur-2xl sm:px-5">
+        <div className="rounded-2xl border border-white/[0.1] bg-[#111318]/95 px-3 py-3 shadow-[0_12px_60px_rgba(0,0,0,0.55)] backdrop-blur-2xl sm:px-5">
           <div className="flex items-center gap-3 sm:gap-5">
             <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white/[0.08] sm:h-12 sm:w-12">
               <Image src={track.cover || "/1.jpeg"} alt="" fill sizes="48px" className="object-cover" />
@@ -122,7 +122,7 @@ export default function Player({ queue, autoPlay = false, offsetLeft = 0 }: Play
                 type="button"
                 onClick={togglePlay}
                 aria-label={playing ? "Pause" : "Play"}
-                className="grid h-11 w-11 place-items-center rounded-full bg-[#f16b42] text-[#190d08] transition hover:scale-[1.04] hover:bg-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="grid h-11 w-11 place-items-center rounded-full bg-[var(--user-primary,#1ed760)] text-[#071108] transition hover:scale-[1.04] hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 {playing ? <Pause size={18} fill="currentColor" aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" />}
               </button>
@@ -146,7 +146,7 @@ export default function Player({ queue, autoPlay = false, offsetLeft = 0 }: Play
                 value={Math.min(currentTime, duration || 0)}
                 onChange={seek}
                 aria-label="Seek through track"
-                className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[#f16b42]"
+                className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[var(--user-primary,#1ed760)]"
               />
               <span className="w-9 text-[11px] tabular-nums text-white/45">{formatTime(duration)}</span>
             </div>
@@ -161,7 +161,7 @@ export default function Player({ queue, autoPlay = false, offsetLeft = 0 }: Play
                 value={volume}
                 onChange={changeVolume}
                 aria-label="Volume"
-                className="w-20 cursor-pointer accent-[#f16b42]"
+                className="w-20 cursor-pointer accent-[var(--user-primary,#1ed760)]"
               />
             </div>
           </div>
@@ -176,7 +176,7 @@ export default function Player({ queue, autoPlay = false, offsetLeft = 0 }: Play
               value={Math.min(currentTime, duration || 0)}
               onChange={seek}
               aria-label="Seek through track"
-              className="h-1 min-w-0 flex-1 cursor-pointer accent-[#f16b42]"
+              className="h-1 min-w-0 flex-1 cursor-pointer accent-[var(--user-primary,#1ed760)]"
             />
             <span className="w-8 text-[10px] tabular-nums text-white/45">{formatTime(duration)}</span>
           </div>

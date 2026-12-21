@@ -104,18 +104,18 @@ export default function ArtistDetail() {
 
   if (!artist) {
     return (
-      <div className="w-full min-h-screen bg-[#121212] text-white pl-[280px] flex items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center px-6 pt-[92px] text-white lg:ml-[var(--sidebar-width,272px)] lg:pt-0">
         <p className="text-white/60">Loading artist...</p>
       </div>
     )
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#121212] text-white pl-[280px] pb-28">
-        <div className="flex h-[calc(100vh-112px)]">
+    <div className="min-h-screen min-w-0 pb-36 pt-[68px] text-white lg:ml-[var(--sidebar-width,272px)] lg:pt-0">
+        <div className="flex min-h-[calc(100vh-68px)] flex-col lg:h-[calc(100vh-16px)] lg:flex-row">
           {/* Left Panel: Artist Info */}
-          <div className="w-1/3 h-full p-8 border-r border-white/10 flex flex-col items-center text-center gap-6 sticky top-0 overflow-y-auto custom-scrollbar">
-              <div className="relative w-64 h-64 rounded-full overflow-hidden shadow-2xl ring-4 ring-white/10 shrink-0">
+          <div className="flex w-full flex-col items-center gap-5 border-b border-white/10 bg-gradient-to-b from-white/[0.035] to-transparent p-6 text-center sm:p-8 lg:sticky lg:top-0 lg:h-full lg:w-[360px] lg:shrink-0 lg:gap-6 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+              <div className="relative h-48 w-48 shrink-0 overflow-hidden rounded-full shadow-2xl ring-4 ring-white/10 sm:h-56 sm:w-56">
                   <Image
                       src={artist.avatarUrl || "/avatar-default.svg"}
                       alt={artist.name}
@@ -155,7 +155,7 @@ export default function ArtistDetail() {
           </div>
 
           {/* Right Panel: Songs List */}
-          <div className="flex-1 h-full overflow-y-auto p-8 custom-scrollbar">
+          <div className="min-w-0 flex-1 overflow-y-auto px-4 py-7 sm:px-7 lg:p-10">
               <h2 className="text-2xl font-bold mb-6">{`${artist.name}'s Tracks`}</h2>
               <div className="space-y-2">
                   {songs.map((song, i) => (
@@ -191,7 +191,7 @@ export default function ArtistDetail() {
           </div>
         </div>
 
-        <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
+        <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft="var(--sidebar-width)" />
     </div>
   )
 }

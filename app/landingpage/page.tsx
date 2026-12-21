@@ -9,15 +9,15 @@ import UserThemeProvider from "../Components/UserThemeProvider";
 export default function Home() {
   return (
     <UserThemeProvider>
-    <main className="w-full overflow-hidden">
+      <main id="top" className="w-full overflow-hidden bg-[var(--user-background)] text-white">
         <TopBar />
         <Carousel />
         <SearchBar />
+        <FeatureMusic />
         <FeatureArtist />
         <Membership />
-        <FeatureMusic />
         <Footer />
-    </main>
+      </main>
     </UserThemeProvider>
   )
 }

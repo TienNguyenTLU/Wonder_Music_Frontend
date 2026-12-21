@@ -3,7 +3,8 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Disc3 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import BrandLogo from "./BrandLogo";
 
 interface AuthShellProps {
 	title: string;
@@ -28,7 +29,7 @@ export default function AuthShell({
 		window.location.href = `${apiBaseUrl}/oauth2/authorization/google`;
 	};
 	return (
-		<div className="relative min-h-screen flex items-center justify-center bg-[#0c0c0c] px-4 py-8 sm:px-6">
+		<div className="relative flex min-h-screen items-center justify-center bg-[var(--user-background)] px-4 py-8 sm:px-6">
 			{/* Subtle dark studio backdrop using existing wallpaper */}
 			<div
 				aria-hidden="true"
@@ -37,10 +38,10 @@ export default function AuthShell({
 			/>
 			<div
 				aria-hidden="true"
-				className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0c0c0c]/70 via-[#0c0c0c]/85 to-[#0c0c0c]"
+				className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#090a0d]/65 via-[#090a0d]/88 to-[#090a0d]"
 			/>
 
-			<div className="relative z-10 w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 rounded-2xl border border-white/10 bg-[#141416] shadow-2xl overflow-hidden">
+			<div className="relative z-10 grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-[28px] border border-white/10 bg-[#111318] shadow-[0_28px_100px_rgba(0,0,0,.5)] md:grid-cols-12">
 				{/* Editorial visual panel */}
 				<div className="relative hidden md:flex md:col-span-5 flex-col justify-between p-8 bg-[#101012] border-r border-white/10">
 					<Image
@@ -55,14 +56,7 @@ export default function AuthShell({
 						className="absolute inset-0 bg-gradient-to-t from-[#0c0c0c] via-[#0c0c0c]/45 to-[#0c0c0c]/60"
 					/>
 
-					<div className="relative z-10 flex items-center gap-2.5">
-						<span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e9632c]/15 border border-[#e9632c]/30 text-[#e9632c]">
-							<Disc3 className="h-4 w-4" aria-hidden="true" />
-						</span>
-						<span className="text-sm font-medium tracking-tight text-[#ededed]">
-							Wonder Music
-						</span>
-					</div>
+					<div className="relative z-10"><BrandLogo href="/" /></div>
 
 					<div className="relative z-10 space-y-2">
 						<p className="text-xs font-mono uppercase tracking-wider text-zinc-400">
@@ -79,16 +73,13 @@ export default function AuthShell({
 					<div className="mb-6 flex items-center justify-between">
 						<Link
 							href="/"
-							className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-[#ededed] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e9632c] rounded"
+							className="inline-flex items-center gap-1.5 rounded text-xs font-medium text-zinc-400 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--user-primary)]"
 						>
 							<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
 							Back to home
 						</Link>
 
-						<div className="flex md:hidden items-center gap-2">
-							<span className="h-2 w-2 rounded-full bg-[#e9632c]" aria-hidden="true" />
-							<span className="text-xs font-medium text-[#ededed]">Wonder Music</span>
-						</div>
+						<BrandLogo href="/" compact className="md:hidden" />
 					</div>
 
 					<div className="space-y-1.5">

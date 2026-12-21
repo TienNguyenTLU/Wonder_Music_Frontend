@@ -3,9 +3,9 @@ import Player from "../../Components/player";
 
 export default function Artists() {
   return (
-    <main className="w-full min-h-screen bg-[#121212] pl-[280px] pb-28">
+    <main className="min-h-screen min-w-0 pb-36 pt-[92px] lg:ml-[var(--sidebar-width,272px)] lg:pt-10">
       <ArtistsPage />
-      <Player offsetLeft={280} />
+      <Player offsetLeft="var(--sidebar-width)" />
     </main>
   );
 }

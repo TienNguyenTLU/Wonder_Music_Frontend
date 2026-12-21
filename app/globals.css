@@ -8,6 +8,272 @@
   --brand: #f16b42;
 }
 
+/* Wonder Music user experience tokens: primitive, semantic and component layers. */
+.user-theme {
+  --wm-brand: #f16b42;
+  --wm-ink: #090a0d;
+  --wm-panel: #111414;
+  --wm-panel-raised: #191d1b;
+  --wm-line: rgb(255 255 255 / 8%);
+  --wm-text: #f6f7f8;
+  --wm-muted: #9a9da6;
+  --wm-radius-card: 1.25rem;
+  --wm-shadow-card: 0 18px 48px rgb(0 0 0 / 18%);
+  --wm-card-bg: color-mix(in srgb, var(--user-surface) 82%, transparent);
+  --wm-card-border: var(--user-border);
+  --wm-control-radius: 999px;
+}
+
+.wm-search-field {
+  display: flex;
+  min-height: 2.875rem;
+  align-items: center;
+  gap: 0.625rem;
+  border: 1px solid #d6d3d1;
+  border-radius: 0.875rem;
+  background: #fff;
+  padding-inline: 0.875rem;
+  color: #78716c;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.wm-search-field:hover {
+  border-color: color-mix(in srgb, #f16b42 40%, #d6d3d1);
+}
+
+.wm-search-field:focus-within {
+  border-color: #f16b42;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #f16b42 17%, transparent);
+}
+
+.wm-search-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  padding: 0;
+  color: #1c1917;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+.wm-search-field input::placeholder {
+  color: #78716c;
+}
+
+/* Keep older screens on the same orange and charcoal user palette. */
+.user-theme :is(
+  [class~="bg-[#1ed760]"],
+  [class~="bg-[#1DB954]"],
+  [class~="bg-green-500"],
+  [class~="bg-white"][class~="text-black"],
+  [class~="bg-white"][class~="text-[#111]"]
+) {
+  background-color: var(--wm-brand) !important;
+  color: #1a0d08 !important;
+}
+
+.user-theme :is(
+  [class~="text-[#1ed760]"],
+  [class~="text-green-500"],
+  [class~="hover:text-[#1ed760]"]
+) {
+  color: var(--wm-brand) !important;
+}
+
+.user-theme :is(
+  [class~="border-[#1ed760]"],
+  [class~="focus-visible:outline-[#1ed760]"]
+) {
+  border-color: var(--wm-brand) !important;
+  outline-color: var(--wm-brand) !important;
+}
+
+.user-theme [class~="hover:border-[#1ed760]/45"]:hover {
+  border-color: color-mix(in srgb, var(--wm-brand) 45%, transparent) !important;
+}
+
+.user-theme [class~="before:bg-[#1ed760]"]::before {
+  background-color: var(--wm-brand) !important;
+}
+
+.user-theme :is(
+  [class~="ring-[#1ed760]"],
+  [class~="accent-[#1ed760]"]
+) {
+  --tw-ring-color: var(--wm-brand) !important;
+  accent-color: var(--wm-brand) !important;
+}
+
+.user-theme :is(
+  [class~="bg-[#181818]"],
+  [class~="bg-[#1e1e1e]"],
+  [class~="bg-[#1a1a1a]"],
+  [class~="bg-[#171718]"],
+  [class~="bg-[#17120f]"],
+  [class~="bg-[#141416]"],
+  [class~="bg-[#121212]"]
+) {
+  background-color: var(--wm-panel) !important;
+  border: 1px solid var(--wm-line);
+  border-radius: var(--wm-radius-card);
+}
+
+.user-theme [class~="hover:bg-[#282828]"]:hover {
+  background-color: var(--wm-panel-raised) !important;
+}
+
+.user-theme :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea) {
+  border-color: var(--user-border);
+  border-radius: 0.75rem;
+  background-color: color-mix(in srgb, var(--user-surface) 82%, #080a09);
+}
+
+.user-theme :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea):focus-visible {
+  border-color: var(--wm-brand) !important;
+  outline: 2px solid color-mix(in srgb, var(--wm-brand) 24%, transparent);
+  outline-offset: 1px;
+}
+
+.user-theme [role="dialog"] {
+  border-color: var(--user-border);
+  background-color: var(--wm-panel);
+  border-radius: 1.5rem;
+  color: var(--wm-text);
+}
+
+.user-theme :is(button, a) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.user-theme button {
+  font-weight: 600;
+  border-radius: 0.75rem;
+}
+
+.user-theme button[class~="rounded-full"] {
+  border-radius: 9999px;
+}
+
+.user-theme a[class*="inline-flex"][class*="rounded-"]:not([class~="rounded-full"]) {
+  border-radius: 0.75rem;
+}
+
+.user-theme button:is(
+  [class*="bg-[#f16b42]"],
+  [class*="bg-[#ff815c]"],
+  [class*="bg-[var(--user-primary"],
+  [class~="bg-white"][class~="text-black"],
+  [class~="bg-white"][class~="text-[#111]"]
+) {
+  color: #1a0d08 !important;
+}
+
+.user-theme :is(button, a)[class*="bg-[#f16b42]"],
+.user-theme :is(button, a)[class*="bg-[#ff815c]"],
+.user-theme :is(button, a)[class*="bg-[var(--user-primary"] {
+  color: #1a0d08 !important;
+}
+
+.user-theme button:focus-visible,
+.user-theme a:focus-visible {
+  outline-color: var(--wm-brand);
+}
+
+.user-theme .wm-search-field {
+  display: flex;
+  min-height: 2.875rem;
+  align-items: center;
+  gap: 0.625rem;
+  border: 1px solid var(--user-border);
+  border-radius: 0.875rem;
+  background: #111414;
+  padding-inline: 0.875rem;
+  color: var(--wm-muted);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.user-theme .wm-search-field:hover {
+  border-color: color-mix(in srgb, var(--wm-brand) 35%, var(--user-border));
+  background: #141817;
+}
+
+.user-theme .wm-search-field:focus-within {
+  border-color: var(--wm-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wm-brand) 18%, transparent), 0 8px 26px rgb(0 0 0 / 18%);
+}
+
+.user-theme .wm-search-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  padding: 0;
+  color: var(--wm-text);
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+.user-theme .wm-search-field input::placeholder {
+  color: #858783;
+}
+
+button:not(:disabled) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, filter;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+button:not(:disabled):hover {
+  filter: brightness(1.045);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+  filter: brightness(0.96);
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+.user-theme nav a[aria-current="page"] {
+  color: var(--wm-brand);
+  background-color: color-mix(in srgb, var(--wm-brand) 10%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(button, a, input, select, textarea, .wm-search-field),
+  :is(button, a, input, select, textarea, .wm-search-field)::before,
+  :is(button, a, input, select, textarea, .wm-search-field)::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  button:not(:disabled):active {
+    transform: none;
+    filter: none;
+  }
+}
+
+.user-theme :is(article, a)[class~="rounded-2xl"][class*="bg-white/"] {
+  border-color: var(--wm-line);
+  border-radius: var(--wm-radius-card);
+  background-color: var(--wm-panel);
+}
+
+.user-theme :is(article, a, button)[class~="rounded-2xl"] {
+  border-radius: var(--wm-radius-card);
+}
+
+.user-theme button[class~="rounded-2xl"] {
+  border: 1px solid var(--wm-line);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -225,6 +491,34 @@ body {
 html {
   scroll-behavior: smooth;
 }
+
+.user-theme {
+  --brand: var(--user-primary);
+  background-color: var(--user-background);
+  background-image: radial-gradient(ellipse at 72% -18%, color-mix(in srgb, var(--user-primary) 9%, transparent), transparent 42rem);
+  color: var(--user-text);
+}
+
+.user-theme [class*="rounded-2xl"][class*="border-white"],
+.user-theme [class*="rounded-3xl"][class*="border-white"] {
+  box-shadow: var(--wm-shadow-card);
+}
+
+.user-theme :is(input, select, textarea) {
+  color-scheme: dark;
+}
+
+.user-theme[data-color-mode="light"] :is(input, select, textarea) {
+  color-scheme: light;
+}
+
+.user-theme :is(button, a, input, select, textarea) {
+  transition-duration: 180ms;
+}
+
+.user-theme ::-webkit-scrollbar { width: 9px; height: 9px; }
+.user-theme ::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 15%); border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
+.user-theme ::-webkit-scrollbar-thumb:hover { background: rgb(255 255 255 / 25%); border: 2px solid transparent; background-clip: padding-box; }
 
 button,
 a,

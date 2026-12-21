@@ -260,7 +260,7 @@ export default function Homepage({ playlists, playlistsLoading, playlistsError }
             <div className="grid gap-3 sm:grid-cols-3">
               {[
                 { href: "/home/music/newest", label: "New releases", detail: "Hear the latest uploads", icon: Clock3 },
-                { href: "/category", label: "Browse genres", detail: "Find a sound for your mood", icon: Compass },
+                { href: "/home/genres", label: "Browse genres", detail: "Find a sound for your mood", icon: Compass },
                 { href: "/home/artists", label: "Meet artists", detail: "Discover the people behind the music", icon: Mic2 },
               ].map(({ href, label, detail, icon: Icon }) => (
                 <Link

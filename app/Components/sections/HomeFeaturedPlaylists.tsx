@@ -38,7 +38,7 @@ function HomeFeaturedPlaylists() {
           <h2 id="home-featured-playlists-heading" className="text-xl font-semibold tracking-tight text-white sm:text-2xl">Playlists worth a detour</h2>
         </div>
         <Link
-          href="/home/playlist"
+          href="/home/playlists"
           prefetch
           className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-white/55 transition hover:text-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
         >

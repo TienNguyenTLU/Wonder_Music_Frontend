@@ -60,6 +60,7 @@ export type Playlist = {
   songsCount?: number
   tracks?: unknown[]
   createdAt?: string
+  user?: UserRef | null
 }
 
 export type PlaylistSong = {
@@ -88,6 +89,7 @@ export type Follow = {
 }
 
 export type UserProfile = {
+  id?: Id
   email?: string
   displayname?: string
   avatarUrl?: string | null

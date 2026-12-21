@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import {
   ChevronDown,
-  Disc3,
   Home,
   LogOut,
   Mic2,
@@ -17,8 +16,12 @@ import {
   Settings,
   UploadCloud,
   UserRound,
+  ListMusic,
+  Sparkles,
+  MoreHorizontal,
 } from "lucide-react"
 import AddPlaylistModal from "./AddPlaylistModal"
+import BrandLogo from "./BrandLogo"
 import { http, userApi } from "../axios/axios"
 import { publishAdminLiveUpdate } from "../lib/adminLiveUpdates"
 import type { PageResponse, Playlist } from "../types"
@@ -41,8 +44,10 @@ const navigation = [
 ]
 
 const browseNavigation = [
-  { href: "/category", label: "Genres", icon: Compass },
+  { href: "/home/genres", label: "Genres", icon: Compass },
   { href: "/home/music/newest", label: "New releases", icon: Clock3 },
+  { href: "/home/music/featured", label: "Featured music", icon: Sparkles },
+  { href: "/home/playlists", label: "Playlists", icon: ListMusic },
 ]
 
 export default function Sidebar({
@@ -58,6 +63,7 @@ export default function Sidebar({
   const [fallbackAvatar, setFallbackAvatar] = useState("/avatar-default.svg")
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [openAdd, setOpenAdd] = useState(false)
+  const [mobileBrowseOpen, setMobileBrowseOpen] = useState(false)
   const [fallbackPlaylists, setFallbackPlaylists] = useState<Playlist[]>([])
   const [fallbackPlaylistsError, setFallbackPlaylistsError] = useState("")
   const profileMenuRef = useRef<HTMLDivElement>(null)
@@ -122,15 +128,8 @@ export default function Sidebar({
   }
 
   return (
-    <aside className="fixed inset-x-0 top-0 z-40 flex h-[68px] items-center justify-between border-b border-white/[0.08] bg-[#0b0908]/95 px-3 backdrop-blur-xl sm:px-5 lg:inset-y-0 lg:left-0 lg:right-auto lg:h-screen lg:w-[var(--sidebar-width,272px)] lg:flex-col lg:items-stretch lg:justify-start lg:gap-8 lg:border-b-0 lg:border-r lg:px-5 lg:py-7">
-      <Link href="/home" prefetch className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f16b42]">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f16b42] text-[#190d08]">
-          <Disc3 size={21} strokeWidth={2.2} aria-hidden="true" />
-        </span>
-        <span className="text-[15px] font-bold tracking-tight text-white">
-          wonder<span className="text-[#ff815c]">music</span>
-        </span>
-      </Link>
+    <aside className="fixed inset-x-0 top-0 z-40 flex h-[68px] items-center justify-between border-b border-white/[0.08] bg-[#090909]/95 px-3 backdrop-blur-xl sm:px-5 lg:inset-y-0 lg:left-0 lg:right-auto lg:h-screen lg:w-[var(--sidebar-width,272px)] lg:flex-col lg:items-stretch lg:justify-start lg:gap-8 lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:px-5 lg:py-7">
+      <BrandLogo className="shrink-0" wordmarkClassName="hidden sm:inline" />
 
       <nav className="flex items-center gap-0.5 sm:gap-1 lg:flex-col lg:items-stretch lg:gap-1" aria-label="Main navigation">
         {navigation.map(({ href, label, icon: Icon }) => {
@@ -146,10 +145,10 @@ export default function Sidebar({
               aria-label={label}
               aria-current={active ? "page" : undefined}
               title={label}
-              className={`flex h-10 items-center justify-center gap-3 rounded-xl px-2.5 text-sm font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f16b42] sm:px-3 lg:h-11 lg:justify-start lg:px-3.5 ${
+              className={`relative flex h-10 items-center justify-center gap-3 rounded-xl px-2.5 text-sm font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1ed760] sm:px-3 lg:h-11 lg:justify-start lg:px-3.5 ${
                 active
-                  ? "bg-[#f16b42] text-[#190d08]"
-                  : "text-white/60 hover:bg-white/[0.07] hover:text-white"
+                  ? "bg-white/[0.09] text-white before:absolute before:left-0 before:h-6 before:w-[3px] before:rounded-r before:bg-[#1ed760]"
+                  : "text-white/55 hover:bg-white/[0.06] hover:text-white"
               }`}
             >
               <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
@@ -159,9 +158,20 @@ export default function Sidebar({
         })}
       </nav>
 
+      {!adminMode && <div className="relative lg:hidden">
+        <button type="button" aria-label="More music pages" aria-expanded={mobileBrowseOpen} onClick={() => setMobileBrowseOpen((open) => !open)} className={`grid h-10 w-10 place-items-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--wm-brand)] ${mobileBrowseOpen ? "bg-white/[0.08] text-[var(--wm-brand)]" : "text-white/60 hover:bg-white/[0.06] hover:text-white"}`}>
+          <MoreHorizontal size={20} aria-hidden="true" />
+        </button>
+        {mobileBrowseOpen && <nav aria-label="More music pages" className="absolute right-0 top-[calc(100%+0.75rem)] z-50 w-56 rounded-2xl border border-white/10 bg-[#111414] p-1.5 shadow-2xl">
+          {browseNavigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={() => setMobileBrowseOpen(false)} aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-white/70 transition hover:bg-white/[0.06] hover:text-[var(--wm-brand)]">
+            <Icon size={17} aria-hidden="true" />{label}
+          </Link>)}
+        </nav>}
+      </div>}
+
       {!adminMode && (
         <nav className="hidden lg:flex lg:flex-col lg:gap-1" aria-label="Browse music">
-          <h2 className="mb-1 px-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-white/40">Discover</h2>
+          <h2 className="mb-1 px-3.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white/35">Discover</h2>
           {browseNavigation.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`)
             return (
@@ -170,8 +180,8 @@ export default function Sidebar({
                 href={href}
                 prefetch
                 aria-current={active ? "page" : undefined}
-                className={`flex h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42] ${
-                  active ? "bg-white/[0.08] text-white" : "text-white/55 hover:bg-white/[0.05] hover:text-white"
+                className={`flex h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1ed760] ${
+                  active ? "bg-white/[0.08] text-[#1ed760]" : "text-white/50 hover:bg-white/[0.05] hover:text-white"
                 }`}
               >
                 <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
@@ -207,7 +217,7 @@ export default function Sidebar({
       ) : (
         <div className="hidden min-h-0 flex-1 flex-col lg:flex">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-white/40">Your library</h2>
+            <h2 className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/35">Your library</h2>
             <button
               type="button"
               onClick={() => setOpenAdd(true)}
@@ -253,7 +263,7 @@ export default function Sidebar({
           <button
             type="button"
             onClick={() => setOpenAdd(true)}
-            className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-semibold text-white/75 transition hover:border-[#f16b42]/50 hover:text-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
+            className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-semibold text-white/65 transition hover:border-[#1ed760]/45 hover:text-[#1ed760] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1ed760]"
           >
             <Plus size={17} aria-hidden="true" />
             Create playlist

@@ -10,7 +10,7 @@ const settingsLayoutStyle = {
 
 export default function UserSettingsPage() {
   return (
-    <div className="min-h-screen bg-[#0c0c0c] text-[#ededed]" style={settingsLayoutStyle}>
+    <div className="min-h-screen bg-[var(--user-background)] text-[var(--user-text)]" style={settingsLayoutStyle}>
       <main className="min-w-0 px-4 pb-20 pt-[92px] sm:px-7 lg:ml-[var(--sidebar-width)] lg:px-10 lg:pb-12 lg:pt-10">
         <div className="mx-auto max-w-4xl">
           <Link href="/home" className="mb-6 inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-medium text-white/60 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e9632c]">

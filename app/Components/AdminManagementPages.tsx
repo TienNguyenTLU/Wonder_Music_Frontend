@@ -100,10 +100,10 @@ function TextInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputEl
 
 function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
   return (
-    <label className="relative block w-full sm:max-w-[280px]">
+    <label className="wm-search-field block w-full sm:max-w-[280px]">
       <span className="sr-only">{placeholder}</span>
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-      <TextInput value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="pl-9" />
+      <Search className="pointer-events-none h-4 w-4 shrink-0 text-[#f16b42]" aria-hidden="true" />
+      <TextInput value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="pl-0" />
     </label>
   )
 }

@@ -110,14 +110,14 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
 
   return (
     <div className="min-h-screen w-full">
-      <div className="p-8 pb-28">
+      <div className="mx-auto max-w-7xl px-4 pb-28 pt-[92px] sm:px-7 lg:px-10 lg:pt-10">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-3xl font-bold">{title}</h1>
+          <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[var(--user-primary)]">Wonder Music library</p><h1 className="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">{title}</h1></div>
           <div className="flex flex-wrap items-center gap-4">
-            <label className="relative">
+            <label className="wm-search-field w-64 max-w-full">
               <span className="sr-only">Search songs</span>
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50" width={18} aria-hidden="true" />
-              <input type="search" placeholder="Search songs..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} className="w-64 rounded-full border border-white/10 bg-white/10 py-2 pl-10 pr-4 text-sm transition focus:border-white/30 focus:outline-none" />
+              <Search className="shrink-0 text-[var(--wm-brand)]" width={18} aria-hidden="true" />
+              <input type="search" placeholder="Search songs..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} className="text-sm" />
             </label>
             <select aria-label="Sort songs" value={sortType} onChange={(event) => { setSortType(event.target.value as "az" | "za" | "newest"); setPage(0) }} className="cursor-pointer rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm focus:outline-none">
               <option value="newest" className="bg-[#222]">Newest</option>
@@ -160,7 +160,7 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
         </div>
       </div>
 
-      <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft={280} />
+      <Player key={playToken} queue={queue} autoPlay={autoPlay} offsetLeft="var(--sidebar-width)" />
       <AddToPlaylistModal open={addModalOpen} onOpenChange={setAddModalOpen} songId={selectedSongId} />
 
       {reportTarget && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !submittingReport) setReportTarget(null) }}>

@@ -43,7 +43,7 @@ function HomeCategories() {
           <h2 id="home-categories-heading" className="text-xl font-semibold tracking-tight text-white sm:text-2xl">Find your frequency</h2>
         </div>
         <Link
-          href="/category"
+          href="/home/genres"
           prefetch
           className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-white/55 transition hover:text-[#ff815c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f16b42]"
         >
@@ -66,7 +66,7 @@ function HomeCategories() {
           {categories.slice(0, 10).map((category) => (
             <Link
               key={category.id ?? category.name}
-              href={`/category?id=${encodeURIComponent(String(category.id ?? ""))}`}
+              href={`/home/genres?genre=${encodeURIComponent(String(category.id ?? ""))}`}
               prefetch={false}
               style={{ background: genreGradient(category.name) }}
               className="group flex aspect-[1.25] items-end overflow-hidden rounded-2xl p-4 transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f16b42] motion-reduce:transform-none"

@@ -24,7 +24,7 @@ function OAuth2CallbackHandler() {
 	}, [router, searchParams]);
 
 	return (
-		<div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#0c0c0c] text-[#ededed]">
+		<div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#090a0d] text-[#ededed]">
 			<Loader2 className="h-6 w-6 animate-spin text-[#e9632c]" aria-hidden="true" />
 			<p className="text-sm text-zinc-400">Completing Google sign-in...</p>
 		</div>
@@ -35,7 +35,7 @@ export default function OAuth2CallbackPage() {
 	return (
 		<Suspense
 			fallback={
-				<div className="min-h-screen flex items-center justify-center bg-[#0c0c0c] text-zinc-400 text-sm">
+				<div className="min-h-screen flex items-center justify-center bg-[#090a0d] text-zinc-400 text-sm">
 					Loading...
 				</div>
 			}
