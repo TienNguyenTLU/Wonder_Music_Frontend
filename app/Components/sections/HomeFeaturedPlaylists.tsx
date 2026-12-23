@@ -5,6 +5,7 @@ import Link from "next/link"
 import { memo, useEffect, useState } from "react"
 import { ArrowRight } from "lucide-react"
 import { http } from "../../axios/axios"
+import StarRating from "../StarRating"
 import { getErrorMessage } from "../../lib/errors"
 import type { PageResponse, Playlist } from "../../types"
 
@@ -15,10 +16,10 @@ function HomeFeaturedPlaylists() {
 
   useEffect(() => {
     let cancelled = false
-    http.get<PageResponse<Playlist>>("/api/playlists", { params: { page: 0, size: 4 } })
+    http.get<PageResponse<Playlist>>("/api/playlists", { params: { page: 0, size: 100 } })
       .then((response) => {
         if (cancelled) return
-        setPlaylists(response.content)
+        setPlaylists([...response.content].sort((a, b) => (b.averageRating ?? 0) - (a.averageRating ?? 0) || (b.ratingCount ?? 0) - (a.ratingCount ?? 0)))
         setError("")
       })
       .catch((err: unknown) => {
@@ -34,8 +35,8 @@ function HomeFeaturedPlaylists() {
     <section aria-labelledby="home-featured-playlists-heading">
       <div className="mb-5 flex items-end justify-between gap-4">
         <div>
-          <p className="mb-1.5 text-xs font-semibold tracking-wide text-[#ff815c]">Hand-picked for the next listen</p>
-          <h2 id="home-featured-playlists-heading" className="text-xl font-semibold tracking-tight text-white sm:text-2xl">Playlists worth a detour</h2>
+          <p className="mb-1.5 text-xs font-semibold tracking-wide text-[#ff815c]">Rated by listeners</p>
+          <h2 id="home-featured-playlists-heading" className="text-xl font-semibold tracking-tight text-white sm:text-2xl">Top rated playlists</h2>
         </div>
         <Link
           href="/home/playlists"
@@ -81,6 +82,7 @@ function HomeFeaturedPlaylists() {
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-semibold text-white">{playlist.name || playlist.title || "Untitled playlist"}</h3>
                   <p className="mt-1 truncate text-xs text-white/45">{playlist.description || "Explore this collection"}</p>
+                  <div className="mt-2"><StarRating averageRating={playlist.averageRating} ratingCount={playlist.ratingCount} size={12} /></div>
                 </div>
                 <ArrowRight className="shrink-0 text-white/35 transition group-hover:translate-x-0.5 group-hover:text-[#ff815c]" size={17} aria-hidden="true" />
               </div>

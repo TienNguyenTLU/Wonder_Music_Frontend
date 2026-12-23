@@ -10,6 +10,7 @@ import HomePlaylists from "./sections/HomePlaylists"
 import HomeSongs from "./sections/HomeSongs"
 import HomeArtists from "./sections/HomeArtists"
 import HomeFeaturedPlaylists from "./sections/HomeFeaturedPlaylists"
+import HomeAlbums from "./sections/HomeAlbums"
 import Player from "./player"
 import { http, notificationApi } from "../axios/axios"
 import { subscribeToAdminLiveUpdates } from "../lib/adminLiveUpdates"
@@ -133,6 +134,7 @@ export default function Homepage({ playlists, playlistsLoading, playlistsError }
     const tracks = orderedSongs
       .filter((song) => Boolean(song.fileUrl))
       .map((song) => ({
+        songId: song.id,
         src: song.fileUrl ?? "",
         title: song.title || song.songName || "Untitled",
         artist: song.artistName || song.artist?.name || "Unknown artist",
@@ -285,6 +287,7 @@ export default function Homepage({ playlists, playlistsLoading, playlistsError }
           <div className="space-y-12 sm:space-y-14 lg:space-y-16">
             <HomeSongs onPlay={playSongs} />
             <HomeCategories />
+            <HomeAlbums />
             <HomeFeaturedPlaylists />
             <HomeArtists />
             <HomePlaylists

@@ -5,6 +5,7 @@ export type Id = number | string
 
 export type Artist = {
   id?: Id
+  userId?: Id | null
   name: string
   bio?: string | null
   avatarUrl?: string | null
@@ -41,11 +42,18 @@ export type Song = {
   moderationReason?: string | null
   moderationNote?: string | null
   createdAt?: string
+  releaseDate?: string | null
   songCreatedAt?: string
   artist?: Artist | null
   artistName?: string
   genre?: Genre | null
   user?: UserRef | null
+}
+
+export type SongRating = {
+  averageRating: number
+  ratingCount: number
+  userRating: number | null
 }
 
 export type Playlist = {
@@ -58,9 +66,28 @@ export type Playlist = {
   wallpaperUrl?: string | null
   isPublic?: boolean
   songsCount?: number
+  averageRating?: number
+  ratingCount?: number
   tracks?: unknown[]
   createdAt?: string
   user?: UserRef | null
+}
+
+export type Album = {
+  id: Id
+  artistId: Id
+  title: string
+  description?: string | null
+  coverUrl?: string | null
+  status: "DRAFT" | "PUBLISHED"
+  isPublic: boolean
+  createdAt?: string
+  releasedAt?: string | null
+  releaseDate?: string | null
+  songIds: Id[]
+  artistName?: string
+  averageRating?: number
+  ratingCount?: number
 }
 
 export type PlaylistSong = {
@@ -197,6 +224,7 @@ export type SongReview = {
   moderationReason?: string | null
   moderationNote?: string | null
   createdAt: string
+  releaseDate?: string | null
   artistName?: string | null
   uploaderId: number
   uploaderName: string
@@ -240,6 +268,7 @@ export type AdminDashboard = {
 }
 
 export type Track = {
+  songId?: Id
   src: string
   title: string
   artist: string

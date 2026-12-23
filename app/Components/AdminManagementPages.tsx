@@ -30,6 +30,7 @@ import { getErrorMessage } from "../lib/errors"
 import { genreGradient } from "../lib/genreGradient.mjs"
 import { publishAdminLiveUpdate } from "../lib/adminLiveUpdates"
 import MediaImageLibrary from "./MediaImageLibrary"
+import ConfirmDialog from "./ConfirmDialog"
 import type { AdminBanner, AdminDashboard, AdminUser, ArtistRequest, Genre, NotificationCampaign, PageResponse, SiteLanguage, SongReport, SongReview, ThemeColor } from "../types"
 
 type AdminSection = "users" | "moderation" | "banners" | "genres" | "media" | "settings" | "notifications" | "reports" | "analytics" | "logs"
@@ -276,7 +277,7 @@ function ModerationPage() {
         <article key={item.id} className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center">
           <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-100"><Image src={item.coverUrl || "/1.jpeg"} alt="" fill sizes="80px" className="object-cover" /></div>
           <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold text-slate-900">{item.title}</h2><StatusTag tone={item.status === "PENDING" ? "amber" : item.status === "ACTIVE" ? "green" : "red"}>{item.status}</StatusTag><StatusTag tone={item.isPublic ? "blue" : "neutral"}>{item.isPublic ? "Public after approval" : "Private"}</StatusTag></div>
-            <p className="mt-1 text-xs text-slate-500">Uploaded by {item.uploaderName}{item.artistName ? ` · ${item.artistName}` : ""} · {new Date(item.createdAt).toLocaleString()}</p>
+            <p className="mt-1 text-xs text-slate-500">Uploaded by {item.uploaderName}{item.artistName ? ` · ${item.artistName}` : ""} · {new Date(item.createdAt).toLocaleString()} · Release date {item.releaseDate || "—"}</p>
             {item.description && <p className="mt-2 line-clamp-2 text-sm text-slate-600">{item.description}</p>}
             {(item.moderationReason || item.moderationNote) && <p className="mt-1 text-xs text-rose-700">Decline: {item.moderationReason?.replaceAll("_", " ")}{item.moderationNote ? ` — ${item.moderationNote}` : ""}</p>}
             {item.fileUrl && <audio controls preload="none" src={item.fileUrl} className="mt-3 h-9 max-w-md" aria-label={`Listen to ${item.title}`} />}
@@ -287,7 +288,7 @@ function ModerationPage() {
       {selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }}>
           <section role="dialog" aria-modal="true" aria-labelledby="review-title" className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
-            <div className="flex items-start justify-between"><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Music submission · {selected.isPublic ? "Public" : "Private"}</p><h2 id="review-title" className="mt-1 text-xl font-semibold text-slate-950">{selected.title}</h2><p className="mt-1 text-sm text-slate-500">Submitted by {selected.uploaderName} · {new Date(selected.createdAt).toLocaleString()}</p></div><ActionButton aria-label="Close review" variant="quiet" className="h-9 w-9 px-0" onClick={() => setSelected(null)}><X className="h-4 w-4" aria-hidden="true" /></ActionButton></div>
+            <div className="flex items-start justify-between"><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Music submission · {selected.isPublic ? "Public" : "Private"}</p><h2 id="review-title" className="mt-1 text-xl font-semibold text-slate-950">{selected.title}</h2><p className="mt-1 text-sm text-slate-500">Submitted by {selected.uploaderName} · Uploaded {new Date(selected.createdAt).toLocaleString()} · Release date {selected.releaseDate || "—"}</p></div><ActionButton aria-label="Close review" variant="quiet" className="h-9 w-9 px-0" onClick={() => setSelected(null)}><X className="h-4 w-4" aria-hidden="true" /></ActionButton></div>
             {selected.description && <p className="mt-4 whitespace-pre-wrap text-sm text-slate-700">{selected.description}</p>}
             <div className="my-5 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="relative mx-auto aspect-square w-36 overflow-hidden rounded-lg bg-slate-200"><Image src={selected.coverUrl || "/1.jpeg"} alt={`${selected.title} cover`} fill sizes="144px" className="object-cover" /></div>{selected.fileUrl && <audio controls preload="none" src={selected.fileUrl} className="w-full" aria-label={`Listen to ${selected.title}`} />}</div>
             {declineOpen ? (
@@ -306,6 +307,7 @@ type BannerDraft = { title: string; eyebrow: string; description: string; button
 
 function BannersPage() {
   const [banners, setBanners] = useState<AdminBanner[]>([])
+  const [deleteTarget, setDeleteTarget] = useState<AdminBanner | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const emptyDraft: BannerDraft = { title: "", eyebrow: "", description: "", buttonLabel: "", placement: "Landing page · Hero", targetUrl: "", imageUrl: "", imageFit: "cover", imagePosition: "center" }
@@ -361,6 +363,7 @@ function BannersPage() {
     try {
       await adminApi.deleteBanner(id)
       setBanners((current) => current.filter((banner) => banner.id !== id))
+      setDeleteTarget(null)
       toast.success("Banner deleted")
     } catch {
       toast.error("Could not delete banner")
@@ -391,10 +394,11 @@ function BannersPage() {
             <div className="relative z-10"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/70">{banner.eyebrow || "Wonder Music"}</p><h2 className="mt-1 max-w-md text-2xl font-semibold leading-tight text-white">{banner.title}</h2>{banner.description && <p className="mt-2 max-w-md text-sm text-white/80">{banner.description}</p>}{banner.buttonLabel && <p className="mt-3 text-xs font-semibold text-white/90">Button: {banner.buttonLabel}</p>}</div>
             <span className="pointer-events-none absolute -right-8 -top-14 h-48 w-48 rounded-full border-[24px] border-white/10" aria-hidden="true" />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><p className="text-xs font-semibold text-slate-500">Destination</p><p className="mt-1 text-sm font-medium text-slate-800">{banner.targetUrl || "Not set"}</p></div><div className="flex gap-1"><ActionButton variant="quiet" aria-label={`Edit ${banner.title}`} onClick={() => openEditForm(banner)}><Pencil className="h-4 w-4" aria-hidden="true" /></ActionButton><ActionButton onClick={() => toggleBanner(banner)}>{banner.status === "LIVE" ? "Pause" : "Publish"}</ActionButton><ActionButton variant="quiet" aria-label={`Delete ${banner.title}`} onClick={() => removeBanner(banner.id)}><Trash2 className="h-4 w-4" aria-hidden="true" /></ActionButton></div></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><p className="text-xs font-semibold text-slate-500">Destination</p><p className="mt-1 text-sm font-medium text-slate-800">{banner.targetUrl || "Not set"}</p></div><div className="flex gap-1"><ActionButton variant="quiet" aria-label={`Edit ${banner.title}`} onClick={() => openEditForm(banner)}><Pencil className="h-4 w-4" aria-hidden="true" /></ActionButton><ActionButton onClick={() => toggleBanner(banner)}>{banner.status === "LIVE" ? "Pause" : "Publish"}</ActionButton><ActionButton variant="quiet" aria-label={`Delete ${banner.title}`} onClick={() => setDeleteTarget(banner)}><Trash2 className="h-4 w-4" aria-hidden="true" /></ActionButton></div></div>
         </article>
       ))}</div>
       {banners.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center text-sm text-slate-500">No banners created yet.</div>}
+      <ConfirmDialog open={deleteTarget !== null} title="Delete banner?" description={`“${deleteTarget?.title || "This banner"}” will be removed from the site.`} onCancel={() => setDeleteTarget(null)} onConfirm={() => deleteTarget && void removeBanner(deleteTarget.id)} />
     </>
   )
 }
@@ -416,6 +420,7 @@ function GenresPage() {
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [error, setError] = useState("")
+  const [deleteTarget, setDeleteTarget] = useState<Genre | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -468,9 +473,10 @@ function GenresPage() {
   }
 
   async function deleteGenre(genre: Genre) {
-    if (genre.id == null || !window.confirm(`Delete the "${genre.name}" genre?`)) return
+    if (genre.id == null) return
     try {
       await adminApi.deleteGenre(genre.id)
+      setDeleteTarget(null)
       setGenres((current) => current.filter((item) => item.id !== genre.id))
       publishAdminLiveUpdate("genres")
       toast.success("Genre deleted")
@@ -517,7 +523,7 @@ function GenresPage() {
                   </span>
                   <span className="flex shrink-0 gap-1">
                     <ActionButton variant="quiet" aria-label={`Edit ${genre.name}`} onClick={() => editGenre(genre)}><Pencil className="h-4 w-4" aria-hidden="true" /></ActionButton>
-                    <ActionButton variant="quiet" aria-label={`Delete ${genre.name}`} onClick={() => deleteGenre(genre)}><Trash2 className="h-4 w-4 text-rose-600" aria-hidden="true" /></ActionButton>
+                    <ActionButton variant="quiet" aria-label={`Delete ${genre.name}`} onClick={() => setDeleteTarget(genre)}><Trash2 className="h-4 w-4 text-rose-600" aria-hidden="true" /></ActionButton>
                   </span>
                 </li>
               ))}
@@ -525,12 +531,14 @@ function GenresPage() {
           ) : <p className="px-5 py-12 text-center text-sm text-slate-500">No genres yet. Create one to make it available for music uploads.</p>}
         </section>
       </div>
+      <ConfirmDialog open={deleteTarget !== null} title="Delete genre?" description={`The genre “${deleteTarget?.name || "this genre"}” will be removed.`} onCancel={() => setDeleteTarget(null)} onConfirm={() => deleteTarget && void deleteGenre(deleteTarget)} />
     </>
   )
 }
 
 function SettingsPage() {
   const [languages, setLanguages] = useState<SiteLanguage[]>([])
+  const [deleteLanguage, setDeleteLanguage] = useState<SiteLanguage | null>(null)
   const [languageDraft, setLanguageDraft] = useState({ code: "", name: "" })
   const [colors, setColors] = useState<ThemeColor[]>([])
 
@@ -567,6 +575,7 @@ function SettingsPage() {
     try {
       await adminApi.deleteLanguage(code)
       setLanguages((current) => current.filter((item) => item.code !== code))
+      setDeleteLanguage(null)
       toast.success("Language removed")
     } catch {
       toast.error("Could not remove language")
@@ -598,7 +607,7 @@ function SettingsPage() {
               <label className="text-xs font-semibold text-slate-700">Display name<TextInput required value={languageDraft.name} onChange={(event) => setLanguageDraft({ ...languageDraft, name: event.target.value })} placeholder="Français" className="mt-1.5" /></label>
               <ActionButton variant="primary" type="submit" className="w-full sm:w-auto"><Plus className="h-4 w-4" aria-hidden="true" />Add</ActionButton>
             </form>
-            <div className="overflow-x-auto"><table className="w-full min-w-[400px] text-left"><caption className="sr-only">Configured site languages</caption><thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500"><tr><th className="py-2">Language</th><th className="py-2">Code</th><th className="py-2">Status</th><th className="py-2 text-right"> </th></tr></thead><tbody>{languages.map((language) => <tr key={language.code} className="border-t border-slate-100"><td className="py-3 text-sm font-medium text-slate-800">{language.name}</td><td className="py-3 text-sm text-slate-500">{language.code}</td><td className="py-3"><button type="button" onClick={() => toggleLanguage(language)} aria-label={`Change ${language.name} status`}><StatusTag tone={language.status === "PUBLISHED" ? "green" : "neutral"}>{language.status}</StatusTag></button></td><td className="py-3 text-right"><button type="button" onClick={() => removeLanguage(language.code)} aria-label={`Remove ${language.name}`} className="rounded-md p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ef6b45]"><Trash2 className="h-4 w-4" aria-hidden="true" /></button></td></tr>)}</tbody></table></div>
+            <div className="overflow-x-auto"><table className="w-full min-w-[400px] text-left"><caption className="sr-only">Configured site languages</caption><thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500"><tr><th className="py-2">Language</th><th className="py-2">Code</th><th className="py-2">Status</th><th className="py-2 text-right"> </th></tr></thead><tbody>{languages.map((language) => <tr key={language.code} className="border-t border-slate-100"><td className="py-3 text-sm font-medium text-slate-800">{language.name}</td><td className="py-3 text-sm text-slate-500">{language.code}</td><td className="py-3"><button type="button" onClick={() => toggleLanguage(language)} aria-label={`Change ${language.name} status`}><StatusTag tone={language.status === "PUBLISHED" ? "green" : "neutral"}>{language.status}</StatusTag></button></td><td className="py-3 text-right"><button type="button" onClick={() => setDeleteLanguage(language)} aria-label={`Remove ${language.name}`} className="rounded-md p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ef6b45]"><Trash2 className="h-4 w-4" aria-hidden="true" /></button></td></tr>)}</tbody></table></div>
           </div>
         </section>
 
@@ -615,12 +624,14 @@ function SettingsPage() {
           </div>
         </section>
       </div>
+      <ConfirmDialog open={deleteLanguage !== null} title="Remove language?" description={`The language “${deleteLanguage?.name || "this language"}” will be removed from site settings.`} onCancel={() => setDeleteLanguage(null)} onConfirm={() => deleteLanguage && void removeLanguage(deleteLanguage.code)} />
     </>
   )
 }
 
 function NotificationsPage() {
   const [notices, setNotices] = useState<NotificationCampaign[]>([])
+  const [deleteTarget, setDeleteTarget] = useState<NotificationCampaign | null>(null)
   const [title, setTitle] = useState("")
   const [message, setMessage] = useState("")
   const [audience, setAudience] = useState<NotificationCampaign["audience"]>("ALL")
@@ -647,6 +658,7 @@ function NotificationsPage() {
     try {
       await adminApi.deleteNotification(id)
       setNotices((current) => current.filter((item) => item.id !== id))
+      setDeleteTarget(null)
       publishAdminLiveUpdate("notifications")
       toast.success("Notification campaign and its inbox messages removed")
     } catch {
@@ -669,10 +681,11 @@ function NotificationsPage() {
         </section>
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-200 px-5 py-4"><h2 className="text-sm font-semibold text-slate-900">Recent notifications</h2><p className="mt-1 text-xs text-slate-500">{notices.length} campaigns delivered</p></div>
-          <ul className="divide-y divide-slate-100">{notices.map((notice) => <li key={notice.id} className="flex gap-3 px-5 py-4"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><Megaphone className="h-4 w-4" aria-hidden="true" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-slate-900">{notice.title}</h3><StatusTag tone="green">Sent</StatusTag></div><p className="mt-1 text-sm text-slate-600">{notice.message}</p><p className="mt-2 text-xs text-slate-500">{notice.audience}<span className="mx-1.5">·</span>{notice.recipientCount} recipients<span className="mx-1.5">·</span>{new Date(notice.sentAt).toLocaleString()}</p></div><button type="button" aria-label={`Delete ${notice.title}`} onClick={() => removeNotice(notice.id)} className="h-9 w-9 shrink-0 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ef6b45]"><Trash2 className="mx-auto h-4 w-4" aria-hidden="true" /></button></li>)}</ul>
+          <ul className="divide-y divide-slate-100">{notices.map((notice) => <li key={notice.id} className="flex gap-3 px-5 py-4"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><Megaphone className="h-4 w-4" aria-hidden="true" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-slate-900">{notice.title}</h3><StatusTag tone="green">Sent</StatusTag></div><p className="mt-1 text-sm text-slate-600">{notice.message}</p><p className="mt-2 text-xs text-slate-500">{notice.audience}<span className="mx-1.5">·</span>{notice.recipientCount} recipients<span className="mx-1.5">·</span>{new Date(notice.sentAt).toLocaleString()}</p></div><button type="button" aria-label={`Delete ${notice.title}`} onClick={() => setDeleteTarget(notice)} className="h-9 w-9 shrink-0 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ef6b45]"><Trash2 className="mx-auto h-4 w-4" aria-hidden="true" /></button></li>)}</ul>
           {notices.length === 0 && <p className="px-5 py-10 text-center text-sm text-slate-500">No notification campaigns yet.</p>}
         </section>
       </div>
+      <ConfirmDialog open={deleteTarget !== null} title="Remove notification campaign?" description={`“${deleteTarget?.title || "This campaign"}” and its delivered inbox messages will be removed.`} onCancel={() => setDeleteTarget(null)} onConfirm={() => deleteTarget && void removeNotice(deleteTarget.id)} />
     </>
   )
 }

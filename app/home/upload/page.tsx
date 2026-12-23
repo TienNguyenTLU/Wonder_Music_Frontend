@@ -6,6 +6,7 @@ import { http } from "../../axios/axios"
 import Player from "../../Components/player"
 import { toast } from "sonner"
 import AddSongModal from "../../Components/AddSongModal"
+import ConfirmDialog from "../../Components/ConfirmDialog"
 import { jwtDecode } from "jwt-decode"
 import { PlusIcon } from "lucide-react"
 import { getErrorMessage } from "../../lib/errors"
@@ -35,6 +36,7 @@ export default function UploadPage() {
   const [playToken, setPlayToken] = useState(0)
   const [queue, setQueue] = useState<Track[]>([])
   const [openAdd, setOpenAdd] = useState(false)
+  const [songToDelete, setSongToDelete] = useState<Song | null>(null)
 
   const safeSrc = (s?: string | null) => {
     const v = typeof s === "string" ? s.trim() : ""
@@ -75,6 +77,7 @@ export default function UploadPage() {
 
   function startPlay(list: Song[], startIndex = 0) {
     const mapped: Track[] = list.map((s) => ({
+      songId: s?.id,
       src: s?.fileUrl || "",
       title: s?.title || s?.songName || "Untitled",
       artist: s?.artist?.name || "Unknown",
@@ -91,6 +94,7 @@ export default function UploadPage() {
     try {
       await http.delete(`/api/songs/${id}`)
       toast.success("Deleted")
+      setSongToDelete(null)
       if (songs.length === 1 && page > 0) setPage((current) => current - 1)
       else loadSongs()
     } catch (err: unknown) {
@@ -140,6 +144,7 @@ export default function UploadPage() {
                     </div>
                     <div className="min-w-0">
                       <div className="text-sm truncate">{t?.title || t?.songName || "Untitled"}</div>
+                      <div className="text-[11px] text-white/40">Release: {t.releaseDate || "—"}{t.createdAt ? ` · Uploaded: ${new Date(t.createdAt).toLocaleDateString()}` : ""}</div>
                       <div className="md:hidden text-[11px] text-white/65">{t.status === "ACTIVE" ? "Approved" : t.status === "DECLINED" ? "Declined" : "Pending review"} · {t.isPublic === false ? "Private" : "Public"}</div>
                       {t.moderationReason && <div className="text-xs text-rose-300">Reason: {t.moderationReason.replaceAll("_", " ").toLowerCase()}</div>}
                       {t.moderationNote && <div className="max-w-[360px] truncate text-xs text-rose-300" title={t.moderationNote}>Admin note: {t.moderationNote}</div>}
@@ -151,7 +156,7 @@ export default function UploadPage() {
                   <div className="hidden md:flex items-center justify-end gap-2">
                     <button
                       type="button"
-                      onClick={() => deleteSong(t)}
+                      onClick={() => setSongToDelete(t)}
                       className="rounded-3xl bg-white text-black px-3 py-1.5 text-sm shadow hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-black/20"
                     >
                       Delete
@@ -186,6 +191,13 @@ export default function UploadPage() {
 
       <Player key={playToken} queue={queue} autoPlay={true} offsetLeft="var(--sidebar-width)" />
     </main>
+    <ConfirmDialog
+      open={songToDelete !== null}
+      title="Delete uploaded song?"
+      description={`“${songToDelete?.title || songToDelete?.songName || "This song"}” and its uploaded media will be deleted.`}
+      onCancel={() => setSongToDelete(null)}
+      onConfirm={() => songToDelete && void deleteSong(songToDelete)}
+    />
     </>
   )
 }

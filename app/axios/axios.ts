@@ -107,7 +107,7 @@ export const themeApi = {
 };
 
 export const songApi = {
-    upload: (payload: { title: string; description?: string; genreId: number; isPublic: boolean }, audio: File, cover: File) => {
+    upload: (payload: { title: string; description?: string; releaseDate?: string; genreId: number; isPublic: boolean }, audio: File, cover: File) => {
         const formData = new FormData();
         formData.append('song', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
         formData.append('file', audio);
@@ -118,6 +118,41 @@ export const songApi = {
     },
     report: (songId: number | string, payload: { reason: import('../types').SongReport['reason']; description?: string }) =>
         http.post<import('../types').SongReport>(`/api/songs/${songId}/reports`, payload),
+    rating: (songId: number | string) =>
+        http.get<import('../types').SongRating>(`/api/songs/${songId}/rating`),
+    rate: (songId: number | string, rating: number) =>
+        http.put<import('../types').SongRating>(`/api/songs/${songId}/rating`, { rating }),
+};
+
+export const playlistApi = {
+    update: (id: import('../types').Id, payload: Pick<import('../types').Playlist, 'name' | 'description' | 'isPublic'>) =>
+        http.put<import('../types').Playlist>(`/api/playlists/${id}`, payload),
+    delete: (id: import('../types').Id) =>
+        http.delete<void>(`/api/playlists/${id}`),
+    rating: (id: import('../types').Id) =>
+        http.get<import('../types').SongRating>(`/api/playlists/${id}/rating`),
+    rate: (id: import('../types').Id, rating: number) =>
+        http.put<import('../types').SongRating>(`/api/playlists/${id}/rating`, { rating }),
+};
+
+export const albumApi = {
+    all: () => http.get<import('../types').Album[]>('/api/albums'),
+    rating: (id: import('../types').Id) =>
+        http.get<import('../types').SongRating>(`/api/albums/${id}/rating`),
+    rate: (id: import('../types').Id, rating: number) =>
+        http.put<import('../types').SongRating>(`/api/albums/${id}/rating`, { rating }),
+    forArtist: (artistId: import('../types').Id) =>
+        http.get<import('../types').Album[]>(`/api/artists/${artistId}/albums`),
+    create: (artistId: import('../types').Id, payload: Pick<import('../types').Album, 'title' | 'description' | 'coverUrl' | 'songIds' | 'releaseDate'>) =>
+        http.post<import('../types').Album>(`/api/artists/${artistId}/albums`, payload),
+    update: (id: import('../types').Id, payload: Pick<import('../types').Album, 'title' | 'description' | 'coverUrl' | 'songIds' | 'releaseDate'>) =>
+        http.put<import('../types').Album>(`/api/albums/${id}`, payload),
+    release: (id: import('../types').Id, isPublic: boolean) =>
+        http.post<import('../types').Album>(`/api/albums/${id}/release`, { isPublic }),
+    makePrivate: (id: import('../types').Id) =>
+        http.patch<import('../types').Album>(`/api/albums/${id}/privacy`),
+    delete: (id: import('../types').Id) =>
+        http.delete<void>(`/api/albums/${id}`),
 };
 
 export const adminApi = {

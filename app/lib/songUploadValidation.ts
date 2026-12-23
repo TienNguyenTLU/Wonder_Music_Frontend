@@ -19,6 +19,7 @@ export const audioFileSchema = z
 export const songUploadSchema = z.object({
   title: z.string().min(2, "Title must have at least 2 characters").max(200, "Title is too long"),
   description: z.string().max(500, "Description must be 500 characters or fewer").optional().or(z.literal("")),
+  releaseDate: z.string().min(1, "Choose a release date"),
   genreId: z.string().min(1, "Choose a genre"),
   isPublic: z.boolean(),
   cover: imageFileSchema,

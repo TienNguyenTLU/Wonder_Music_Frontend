@@ -21,6 +21,12 @@ type Props = {
 
 const fieldClass = "mt-1.5 h-11 w-full rounded-xl border border-white/10 bg-white/[0.045] px-3.5 text-sm text-white outline-none transition placeholder:text-white/35 focus:border-[#f16b42] focus:ring-2 focus:ring-[#f16b42]/20"
 
+function localToday() {
+  const now = new Date()
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset())
+  return now.toISOString().slice(0, 10)
+}
+
 export default function AddSongModal({ open, onOpenChange, onCreated }: Props) {
   const [submitting, setSubmitting] = useState(false)
   const [genres, setGenres] = useState<Genre[]>([])
@@ -29,7 +35,7 @@ export default function AddSongModal({ open, onOpenChange, onCreated }: Props) {
   const { register, handleSubmit, reset, control, formState: { errors } } = useForm<SongUploadFormValues>({
     resolver: zodResolver(songUploadSchema),
     mode: "onChange",
-    defaultValues: { title: "", description: "", genreId: "", isPublic: true },
+    defaultValues: { title: "", description: "", releaseDate: localToday(), genreId: "", isPublic: true },
   })
 
   const coverFiles = useWatch({ control, name: "cover" })
@@ -65,6 +71,7 @@ export default function AddSongModal({ open, onOpenChange, onCreated }: Props) {
       await songApi.upload({
         title: values.title,
         description: values.description || "",
+        releaseDate: values.releaseDate,
         genreId: Number(values.genreId),
         isPublic: values.isPublic,
       }, values.file[0], values.cover[0])
@@ -117,6 +124,12 @@ export default function AddSongModal({ open, onOpenChange, onCreated }: Props) {
                   {!genreError && genres.length === 0 && <span className="mt-1.5 block text-xs text-white/45">No genres are available yet.</span>}
                 </label>
               </div>
+
+              <label className="block text-xs font-semibold text-white/70">Release date
+                <input type="date" {...register("releaseDate")} className={fieldClass} />
+                {errors.releaseDate && <span className="mt-1.5 block text-xs text-rose-300">{errors.releaseDate.message}</span>}
+                <span className="mt-1.5 block text-[11px] font-normal text-white/40">This is the music release date, separate from the upload date.</span>
+              </label>
 
               <label className="block text-xs font-semibold text-white/70">Description <span className="font-normal text-white/35">Optional</span>
                 <textarea {...register("description")} rows={3} className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-white/35 focus:border-[#f16b42] focus:ring-2 focus:ring-[#f16b42]/20" placeholder="Share a little context about your track" />

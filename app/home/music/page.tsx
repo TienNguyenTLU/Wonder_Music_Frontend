@@ -51,7 +51,7 @@ function Section({ title, items, link, loading, onPlay }: SectionProps) {
             </div>
             <div className="min-h-[48px]">
               <h3 className="font-bold text-white truncate mb-1" title={song.title || song.songName}>
-                {song.title || song.songName}
+                <Link href={`/home/song/${song.id}`} onClick={(event) => event.stopPropagation()} className="hover:text-[var(--user-primary)] hover:underline">{song.title || song.songName}</Link>
               </h3>
               <p className="text-sm text-[#a7a7a7] truncate line-clamp-2">
                 {song.artistName || song.artist?.name || "Unknown Artist"}
@@ -88,6 +88,7 @@ export default function MusicDashboard() {
 
   function play(song: Song) {
     setQueue([{
+      songId: song.id,
       src: song.fileUrl || "",
       title: song.title || song.songName || "Untitled",
       artist: song.artistName || song.artist?.name || "Unknown",
@@ -99,7 +100,7 @@ export default function MusicDashboard() {
 
   const featured = songs.slice(0, 6)
   const newest = [...songs].sort((a, b) =>
-    new Date(b.createdAt || b.songCreatedAt || 0).getTime() - new Date(a.createdAt || a.songCreatedAt || 0).getTime()
+    new Date(b.releaseDate || b.createdAt || b.songCreatedAt || 0).getTime() - new Date(a.releaseDate || a.createdAt || a.songCreatedAt || 0).getTime()
   ).slice(0, 6)
 
   return (
@@ -107,7 +108,7 @@ export default function MusicDashboard() {
       <div className="mx-auto max-w-7xl px-4 sm:px-7 lg:px-10">
         <header className="mb-9"><p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[var(--user-primary)]">Your collection</p><h1 className="text-4xl font-bold tracking-[-0.04em] sm:text-5xl">Music library</h1><p className="mt-3 text-sm text-white/55">Featured picks and the latest tracks from the community.</p></header>
 
-        <Section title="Featured Tracks" items={featured} link="/home/music/featured" loading={loading} onPlay={play} />
+        <Section title="Trending Tracks" items={featured} link="/home/music/trending" loading={loading} onPlay={play} />
         <Section title="Newest Tracks" items={newest} link="/home/music/newest" loading={loading} onPlay={play} />
       </div>
 

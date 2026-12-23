@@ -96,7 +96,7 @@ function HomeSongs({ onPlay }: HomeSongsProps) {
                     <Play size={17} fill="currentColor" aria-hidden="true" />
                   </button>
                 </div>
-                <h3 className="mt-3 truncate text-sm font-semibold text-white" title={title}>{title}</h3>
+                <h3 className="mt-3 truncate text-sm font-semibold text-white" title={title}><Link href={`/home/song/${song.id}`} className="hover:text-[var(--user-primary)] hover:underline">{title}</Link></h3>
                 <p className="mt-1 truncate text-xs text-white/45" title={artist}>{artist}</p>
               </article>
             )

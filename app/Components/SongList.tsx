@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 import Image from "next/image"
+import Link from "next/link"
 import { http, songApi } from "../axios/axios"
 import { Search, Clock, ListPlus, Play, Flag, X } from "lucide-react"
 import AddToPlaylistModal from "./AddToPlaylistModal"
@@ -14,9 +15,11 @@ import { getErrorMessage } from "../lib/errors"
 type Props = {
   title: string
   endpoint?: string
-  defaultSort?: "newest" | "az" | "za"
+  defaultSort?: SortType
   songs?: Song[]
 }
+
+type SortType = "newest" | "releaseNewest" | "releaseOldest" | "uploadNewest" | "uploadOldest" | "az" | "za"
 
 type ReportReason = "COPYRIGHT" | "INAPPROPRIATE" | "SPAM" | "OTHER"
 
@@ -25,7 +28,7 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
   const [page, setPage] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [search, setSearch] = useState("")
-  const [sortType, setSortType] = useState<"az" | "za" | "newest">(defaultSort)
+  const [sortType, setSortType] = useState<SortType>(defaultSort === "newest" ? "releaseNewest" : defaultSort)
   const [queue, setQueue] = useState<Track[]>([])
   const [autoPlay, setAutoPlay] = useState(false)
   const [playToken, setPlayToken] = useState(0)
@@ -59,9 +62,12 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
         || (song.artistName || song.artist?.name || "").toLowerCase().includes(query))
     }
     list.sort((a, b) => {
-      if (sortType === "newest") {
-        return new Date(b.createdAt || b.songCreatedAt || 0).getTime()
-          - new Date(a.createdAt || a.songCreatedAt || 0).getTime()
+      if (sortType === "releaseNewest" || sortType === "releaseOldest" || sortType === "uploadNewest" || sortType === "uploadOldest") {
+        const dateValue = (song: Song) => sortType.startsWith("release")
+          ? (song.releaseDate || song.createdAt || song.songCreatedAt || 0)
+          : (song.createdAt || song.songCreatedAt || 0)
+        const difference = new Date(dateValue(b)).getTime() - new Date(dateValue(a)).getTime()
+        return sortType.endsWith("Oldest") ? -difference : difference
       }
       const titleA = (a.title || a.songName || "").toLowerCase()
       const titleB = (b.title || b.songName || "").toLowerCase()
@@ -72,6 +78,7 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
 
   function play(song: Song) {
     setQueue([{
+      songId: song.id,
       src: song.fileUrl || "",
       title: song.title || song.songName || "Untitled",
       artist: song.artistName || song.artist?.name || "Unknown",
@@ -105,7 +112,9 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
   }
 
   function fmtDate(date?: string) {
-    return date ? new Date(date).toLocaleDateString() : "-"
+    if (!date) return "-"
+    const value = /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00` : date
+    return new Date(value).toLocaleDateString()
   }
 
   return (
@@ -119,8 +128,11 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
               <Search className="shrink-0 text-[var(--wm-brand)]" width={18} aria-hidden="true" />
               <input type="search" placeholder="Search songs..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} className="text-sm" />
             </label>
-            <select aria-label="Sort songs" value={sortType} onChange={(event) => { setSortType(event.target.value as "az" | "za" | "newest"); setPage(0) }} className="cursor-pointer rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm focus:outline-none">
-              <option value="newest" className="bg-[#222]">Newest</option>
+            <select aria-label="Sort songs" value={sortType} onChange={(event) => { setSortType(event.target.value as SortType); setPage(0) }} className="cursor-pointer rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm focus:outline-none">
+              <option value="releaseNewest" className="bg-[#222]">Release date: newest</option>
+              <option value="releaseOldest" className="bg-[#222]">Release date: oldest</option>
+              <option value="uploadNewest" className="bg-[#222]">Upload date: newest</option>
+              <option value="uploadOldest" className="bg-[#222]">Upload date: oldest</option>
               <option value="az" className="bg-[#222]">A-Z</option>
               <option value="za" className="bg-[#222]">Z-A</option>
             </select>
@@ -131,7 +143,7 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
         <div className="overflow-x-auto">
           <div className="min-w-[760px]">
             <div className="mb-2 grid grid-cols-[40px_2fr_1fr_120px_60px_60px] gap-4 border-b border-white/10 px-4 py-2 text-sm text-white/50">
-              <div>#</div><div>Title</div><div>Artist</div><div className="flex items-center gap-1"><Clock width={14} />Date</div><div className="text-center">Add</div><div className="text-center">Report</div>
+              <div>#</div><div>Title</div><div>Artist</div><div className="flex items-center gap-1"><Clock width={14} />Release date</div><div className="text-center">Add</div><div className="text-center">Report</div>
             </div>
             <div className="space-y-1">
               {filtered.map((song, index) => (
@@ -142,10 +154,10 @@ export default function SongList({ title, endpoint = "/api/songs", defaultSort =
                       <Image src={song.coverUrl || song.songCoverUrl || "/1.jpeg"} alt={song.title || "Song"} fill sizes="40px" className="object-cover" />
                       <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition group-hover:opacity-100"><Play fill="white" width={14} height={14} /></div>
                     </div>
-                    <div className="truncate font-medium text-white/90">{song.title || song.songName}</div>
+                    <Link href={`/home/song/${song.id}`} onClick={(event) => event.stopPropagation()} className="truncate font-medium text-white/90 hover:text-[var(--user-primary)] hover:underline">{song.title || song.songName}</Link>
                   </div>
                   <div className="truncate text-sm text-white/70">{song.artistName || song.artist?.name || "Unknown"}</div>
-                  <div className="truncate text-sm text-white/50">{fmtDate(song.createdAt || song.songCreatedAt)}</div>
+                  <div className="truncate text-sm text-white/50">{fmtDate(song.releaseDate || song.createdAt || song.songCreatedAt)}</div>
                   <div className="flex justify-center">
                     <button type="button" onClick={(event) => openAddToPlaylist(event, String(song.id ?? ""))} className="rounded-full p-2 text-white/50 transition hover:bg-white/20 hover:text-white" title="Add to playlist" aria-label="Add to playlist"><ListPlus width={18} /></button>
                   </div>

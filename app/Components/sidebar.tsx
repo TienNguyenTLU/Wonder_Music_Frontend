@@ -17,6 +17,7 @@ import {
   UploadCloud,
   UserRound,
   ListMusic,
+  Disc3,
   Sparkles,
   MoreHorizontal,
 } from "lucide-react"
@@ -46,7 +47,8 @@ const navigation = [
 const browseNavigation = [
   { href: "/home/genres", label: "Genres", icon: Compass },
   { href: "/home/music/newest", label: "New releases", icon: Clock3 },
-  { href: "/home/music/featured", label: "Featured music", icon: Sparkles },
+  { href: "/home/music/trending", label: "Trending", icon: Sparkles },
+  { href: "/home/albums", label: "Albums", icon: Disc3 },
   { href: "/home/playlists", label: "Playlists", icon: ListMusic },
 ]
 

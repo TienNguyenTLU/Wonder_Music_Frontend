@@ -67,7 +67,7 @@ export default function GenresPage() {
   }, [selected, page])
 
   const filteredGenres = useMemo(() => genres.filter((genre) => genre.name.toLowerCase().includes(query.trim().toLowerCase())), [genres, query])
-  const makeTrack = (song: Song): Track => ({ src: song.fileUrl || "", title: song.title || song.songName || "Untitled", artist: song.artistName || song.artist?.name || "Unknown artist", cover: song.coverUrl || song.songCoverUrl || "/1.jpeg" })
+  const makeTrack = (song: Song): Track => ({ songId: song.id, src: song.fileUrl || "", title: song.title || song.songName || "Untitled", artist: song.artistName || song.artist?.name || "Unknown artist", cover: song.coverUrl || song.songCoverUrl || "/1.jpeg" })
 
   function playFrom(song: Song) {
     const tracks = songs.map(makeTrack).filter((track) => track.src)
